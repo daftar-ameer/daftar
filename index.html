@@ -11,7 +11,7 @@
 @media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#12142b;--card:#1d2040;--ink:#eef0ff;--mute:#a5a9cc;--line:#343862;--main:#8f8cff;color-scheme:dark}}
 :root[data-theme=dark]{--bg:#12142b;--card:#1d2040;--ink:#eef0ff;--mute:#a5a9cc;--line:#343862;--main:#8f8cff;color-scheme:dark}
 *{box-sizing:border-box}
-body{direction:rtl;margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Tajawal,sans-serif}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Tajawal,sans-serif}
 main{max-width:560px;margin:auto;padding:16px}
 h1,h2{font-family:"Baloo Bhaijaan 2",Tajawal,sans-serif;margin:4px 0}
 input,textarea,select,button{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:9px 12px;width:100%}
@@ -23,9 +23,8 @@ label{display:block;margin-top:10px;color:var(--mute);font-size:14px}
 .book b{font:800 21px "Baloo Bhaijaan 2",sans-serif;display:block}
 .book small,#status{color:var(--mute);font-size:13px}
 .head{border-bottom:6px solid var(--c);margin-bottom:8px}
-nav{display:grid;grid-template-columns:repeat(5,1fr);gap:4px}
-nav button{padding:8px 1px;font-size:13px}
-.sum p{white-space:pre-wrap;overflow-wrap:anywhere;margin:6px 0}
+nav{display:grid;grid-template-columns:repeat(3,1fr);gap:4px}
+nav button{padding:8px 2px}
 #note{min-height:240px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px;white-space:pre-wrap;overflow-wrap:anywhere}
 #note span[style*=background]{color:#111}
 .dot{width:34px;height:34px;border-radius:50%;padding:0;flex:none}
@@ -38,23 +37,16 @@ nav button{padding:8px 1px;font-size:13px}
 #pg{position:relative;background:#fff;color:#111;min-height:300px;touch-action:manipulation}#pg canvas{width:100%;display:block}#pg .tx{padding:14px;white-space:pre-wrap;overflow-wrap:anywhere}
 .mk{position:absolute;transform:translate(-50%,-50%);width:auto;max-width:70%;border:0;padding:2px 6px;color:#111;background:none;font-size:22px}.mk.t{font-size:13px}
 #pg{container-type:inline-size;overflow:hidden;direction:ltr}#pg .tx{direction:rtl}
-.q{display:block}.q p{margin:0 0 8px}.opt{display:block;width:100%;text-align:start;margin:6px 0;font-weight:400}.opt.ok{border:2px solid #1c9d5b;font-weight:700}.opt.no{border:2px solid #d63a4a}
-.quiz .row,.sum .row{flex-wrap:wrap}
-.quiz h2{font-size:19px;margin-top:18px;overflow-wrap:anywhere}
-nav button{min-width:0}
-.tr{display:block;color:var(--main);font-size:14px;font-weight:400}
-#prog{position:fixed;inset-inline:8px;bottom:8px;z-index:20;background:var(--ink);color:var(--bg);padding:8px 12px;border-radius:10px;font-size:14px}
+.ov{position:absolute;background:#fff3a8ee;color:#0b2a8a;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none}.ov:empty{display:none}
+.tr{color:#1d4ed8;font-size:13px;background:#fff3a8;margin-top:8px}
 </style>
 </head>
 <body>
 <main><div id="app">جاري التحميل…</div><p id="status" role="status"></p></main>
 <div id="v" hidden></div>
-<div id="prog" role="status" hidden></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"></script>
 <script>
-document.documentElement.dir="rtl";document.documentElement.lang="ar";
 const $=s=>document.querySelector(s),app=$('#app');
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const COL=['#5b59d6','#e0567a','#119c8d','#e59a17','#2b86d9'];
@@ -64,6 +56,11 @@ async function load(){
   try{
     const saved=localStorage.getItem('study');
     if(saved)S=JSON.parse(saved);
+    else{
+      const db=await window.claude?.use('db'),user=await window.claude?.use('user');
+      const id=user&&await user.id();
+      if(db&&id){S=(await db.collection('data/users/'+id).get()).docs.map(d=>({...d.data()}));if(S.length)local()}
+    }
     say('الحفظ على هذا الجهاز فقط')
   }catch(e){canSave=false;say('الحفظ غير متاح حالياً. أعد فتح الصفحة، أو جرّب متصفحاً عادياً.')}
   S.sort((a,b)=>a.id.localeCompare(b.id));render();
@@ -97,12 +94,11 @@ function render(){
   const s=S.find(x=>x.id==cur);
   if(!s){
     app.innerHTML='<h1>📚 دفتر المواد</h1><div class="row"><input id="new" placeholder="اسم المادة الجديدة"><button class="go" data-a="add">إضافة</button></div>'
-    +(S.length?S.map(x=>`<button class="book" style="--c:${esc(x.color)}" data-a="open" data-id="${esc(x.id)}"><b>${esc(x.name)}</b><small>🗓 ${esc(x.days||'الأيام غير محددة')} 🕘 ${esc(x.time||'الوقت غير محدد')}</small><small style="display:block">${esc(x.teacher||'بدون اسم أستاذ')}، تبليغات غير منجزة: ${x.news.filter(n=>!n.done).length}</small></button>`).join(''):'<p>اكتب اسم أول مادة واضغط «إضافة».</p>')
-    +'<div class="row"><button data-bk="save">حفظ نسخة على الجهاز</button><button data-bk="load">استرجاع نسخة</button></div><input type="file" id="bk" accept=".zip" hidden>';
+    +(S.length?S.map(x=>`<button class="book" style="--c:${esc(x.color)}" data-a="open" data-id="${esc(x.id)}"><b>${esc(x.name)}</b><small>🗓 ${esc(x.days||'الأيام غير محددة')} 🕘 ${esc(x.time||'الوقت غير محدد')}</small><small style="display:block">${esc(x.teacher||'بدون اسم أستاذ')}، تبليغات غير منجزة: ${x.news.filter(n=>!n.done).length}</small></button>`).join(''):'<p>اكتب اسم أول مادة واضغط «إضافة».</p>');
     return;
   }
   let h=`<div class="head" style="--c:${esc(s.color)}"><div class="row"><button data-a="back">رجوع</button><h2>${esc(s.name)}</h2></div></div><nav>`
-  +[['info','التفاصيل'],['news','التبليغات'],['note','الملاحظات'],['sum','التلخيص'],['quiz','الأسئلة']].map(([k,v])=>`<button class="${k==tab?'go':''}" data-a="tab" data-id="${k}">${v}</button>`).join('')+'</nav>';
+  +[['info','التفاصيل'],['news','التبليغات'],['note','الملاحظات']].map(([k,v])=>`<button class="${k==tab?'go':''}" data-a="tab" data-id="${k}">${v}</button>`).join('')+'</nav>';
   if(tab=='info')h+=[['name','اسم المادة'],['teacher','الأستاذ'],['days','أيام المحاضرة'],['time','وقت المحاضرة'],['room','القاعة'],['exam','موعد الامتحان'],['grade','الدرجات'],['book','المصدر أو الكتاب']].map(([k,v])=>`<label>${v}<input data-f="${k}" value="${esc(s[k])}"></label>`).join('')
     +FILES+'<div class="row">'+COL.map(c=>`<button class="dot" style="background:${c}" data-a="color" data-id="${c}" aria-label="لون المادة"></button>`).join('')+'</div><button data-a="del">حذف المادة</button>';
   if(tab=='news')h+='<label>تبليغ جديد<textarea id="txt" rows="3"></textarea></label><label>التاريخ<input type="date" id="date"></label><div class="row"><button class="go" data-a="post">إضافة التبليغ</button></div>'
@@ -111,10 +107,7 @@ function render(){
     +['#ffe866','#9ff0b4','#ffb3cf','#a9dcff'].map(c=>`<button class="dot" style="background:${c}" data-a="hi" data-id="${c}" aria-label="تظليل"></button>`).join('')
     +['#e02d3c','#2467e0'].map(c=>`<button class="dot" style="color:${c}" data-a="fg" data-id="${c}" aria-label="لون الخط">أ</button>`).join('')
     +`<button data-a="plain">مسح</button></div><div id="note" contenteditable dir="auto">${clean(s.note)}</div>`+FILES;
-  if(tab=='sum')h+=sumView(s);
-  if(tab=='quiz')h+=qzView(s);
   app.innerHTML=h;
-  if(tab=='sum'||tab=='quiz')sumFiles(s.id);
   if(tab=='info'||tab=='note')listFiles(s.id);
 }
 app.addEventListener('mousedown',e=>{if(e.target.closest('[data-a=hi],[data-a=fg],[data-a=plain]'))e.preventDefault()});
@@ -142,7 +135,7 @@ app.addEventListener('click',e=>{
     if(b.textContent!='اضغط مرة ثانية للتأكيد'){b.textContent='اضغط مرة ثانية للتأكيد';return}
     if(!canSave)return;
     clearTimeout(timers[s.id]?.t);delete timers[s.id];
-    sumPick=null;files().then(l=>l.filter(f=>f.sid==s.id).forEach(f=>idb('delete',f.id))).catch(()=>{});S=S.filter(x=>x!=s);cur=null;col?write(()=>col.doc(s.id).delete()):local();
+    files().then(l=>l.filter(f=>f.sid==s.id).forEach(f=>idb('delete',f.id))).catch(()=>{});S=S.filter(x=>x!=s);cur=null;col?write(()=>col.doc(s.id).delete()):local();
   }
   render();
 });
@@ -192,44 +185,94 @@ async function openFile(id){
       pages=await Promise.all(Object.keys(z.files).filter(k=>/^ppt\/slides\/slide\d+\.xml$/.test(k)).sort((a,b)=>num(a)-num(b)).map(async k=>xml(await z.file(k).async('string'))))}
     else msg='هذه صيغة قديمة ولا يمكن عرضها. احفظ الملف بصيغة PDF وارفعه من جديد.';
   }catch(e){msg='تعذّر عرض الملف. تأكد من الإنترنت ومن سلامة الملف.'}
-  v.innerHTML=`<div class="row"><button id="x">رجوع</button><button id="dl">تنزيل الأصلي</button><button id="sm">تلخيص</button><button id="qz" class="go">أسئلة امتحانية</button></div>
+  v.innerHTML=`<div class="row"><button id="x">رجوع</button><a id="dl" download="${esc(F.name)}">تنزيل الأصلي</a><button id="sv" class="go">حفظ الترجمة الكاملة</button></div>
   <div class="row"><select id="st"><option value="">قراءة</option><option>⭐</option><option>❗</option><option>✅</option><option>❓</option><option>📌</option><option value="t">كتابة مظللة</option></select><input type="color" id="hc" value="#ffe866" style="width:50px;padding:2px" aria-label="لون التظليل"><input type="text" id="mt" placeholder="نص الملاحظة"></div>
-  <div class="row"><button id="pv">السابق</button><span id="num"></span><button id="nx">التالي</button></div>
-  <div id="pg" dir="auto"></div>`;
-  $('#dl').onclick=()=>saveFile(F.name,F.blob);
-  if(msg){$('#sm').remove();$('#qz').remove()}
+  <div class="row"><button id="pv">السابق</button><span id="num"></span><button id="nx">التالي</button><label><input type="checkbox" id="au" style="width:auto"> ترجمة فوق الجمل</label></div>
+  <div id="pg" dir="auto"></div><div id="ar" class="item" dir="auto" hidden></div>`;
+  $('#dl').href=URL.createObjectURL(F.blob);
+  if(msg||F.text)$('#sv').remove();
   if(msg)$('#pg').innerHTML=`<div class="tx">${msg}</div>`;else show();
 }
 let job=0;
 async function show(){
-  const my=++job,el=document.createElement('div');
+  const my=++job,el=document.createElement('div'),on=$('#au').checked,rows=[];
+  $('#ar').hidden=true;
   if(pdf){const p=await pdf.getPage(n+1),vp=p.getViewport({scale:2}),c=document.createElement('canvas');c.width=vp.width;c.height=vp.height;
     await p.render({canvasContext:c.getContext('2d'),viewport:vp}).promise;el.append(c);
-  }
+    if(on){const lines=[];for(const i of (await p.getTextContent()).items){if(!i.str.trim())continue;
+        const t=pdfjsLib.Util.transform(vp.transform,i.transform),h=Math.hypot(t[2],t[3]),x=t[4],y=t[5],w=i.width*2,l=lines.at(-1);
+        if(l&&Math.abs(l.y-y)<h/2&&x-l.r<h*3&&l.x-x-w<h*3){l.str+=(i.dir=='rtl'||x-l.r<h/5?'':' ')+i.str;l.x=Math.min(l.x,x);l.r=Math.max(l.r,x+w)}
+        else lines.push({str:i.str,x,y,h,r:x+w})}
+      for(const l of lines){const o=document.createElement('div');o.className='ov';
+        o.style.cssText=`left:${l.x/vp.width*100}%;bottom:${100-(l.y-l.h*.85)/vp.height*100}%;max-width:${100-l.x/vp.width*100}%;font-size:${Math.max(l.h/vp.width*65,1.8)}cqw`;
+        el.append(o);rows.push([l.str,o])}}}
   else{el.className='tx';
-    el.textContent=pages[n]}
+    if(on)for(const line of pages[n].split(/\n|(?<=[.!?؟])\s+/)){if(!line.trim())continue;const o=document.createElement('div'),q=document.createElement('div');o.className='tr';q.textContent=line;q.dir='auto';el.append(o,q);rows.push([line,o])}
+    else el.textContent=pages[n]}
   if(my!=job)return;
   $('#pg').replaceChildren(el);$('#num').textContent=(n+1)+' / '+pages.length;marks();
+  if(on)translate(rows,my);
 }
 function marks(){
   $('#pg').querySelectorAll('.mk').forEach(x=>x.remove());
   F.marks.forEach((m,i)=>{if(m.p!=n)return;const b=document.createElement('button');b.className='mk'+(m.t?' t':'');b.dataset.i=i;b.textContent=m.text;b.style.left=m.x+'%';b.style.top=m.y+'%';if(m.t)b.style.background=m.c;$('#pg').append(b)});
 }
-async function linesOf(p,vp){
-  const lines=[];
-  for(const i of (await p.getTextContent()).items){if(!i.str.trim())continue;
-    const t=pdfjsLib.Util.transform(vp.transform,i.transform),h=Math.hypot(t[2],t[3]),x=t[4],y=t[5],w=i.width*vp.scale,l=lines.at(-1);
-    if(l&&Math.abs(l.y-y)<h/2&&(i.dir=='rtl'||x-l.r>-h)&&x-l.r<h*3&&l.x-x-w<h*3){l.str+=(i.dir=='rtl'||x-l.r<h/5?'':' ')+i.str;l.x=Math.min(l.x,x);l.r=Math.max(l.r,x+w)}
-    else lines.push({str:i.str,x,y,h,r:x+w})}
-  return lines;
+async function tr1(text){
+  if(cache[text])return cache[text];
+  const isAr=/[\u0600-\u06ff]/.test(text);let r='';
+  try{
+    const j=await(await fetch('https://translate.googleapis.com/translate_a/single?client=gtx&dt=t&sl=auto&tl='+(isAr?'en':'ar')+'&q='+encodeURIComponent(text))).json();
+    r=j[0].map(x=>x[0]).join('');if(!r)throw 0;
+  }catch(e){
+    const pair=isAr?'ar|en':'en|ar';r='';
+    for(const part of text.match(/[\s\S]{1,160}(\s|$)|[\s\S]{1,160}/g)){
+      const j=await(await fetch('https://api.mymemory.translated.net/get?langpair='+pair+'&q='+encodeURIComponent(part))).json();
+      if(j.responseStatus!=200)throw 0;r+=j.responseData.translatedText+' '}
+  }
+  return cache[text]=r;
+}
+async function pool(items,fn,ok=()=>true,limit=8){
+  let i=0;
+  await Promise.all(Array.from({length:limit},async()=>{while(i<items.length&&ok())await fn(items[i++])}));
+}
+let busy=false;
+async function saveAll(btn){
+  if(busy)return;busy=true;
+  const src=F,doc=pdf,all=pages,run=()=>!v.hidden&&F==src;let body='',done=0,failed=false;
+  try{for(let i=0;i<all.length;i++){
+      let text=all[i];
+      if(doc)text=(await(await doc.getPage(i+1)).getTextContent()).items.map(x=>x.str+(x.hasEOL?'\n':' ')).join('');
+      body+=`<h3>صفحة ${i+1}</h3>`;
+      const lines=text.split(/\n|(?<=[.!?؟])\s+/).filter(l=>/\p{L}{2}/u.test(l));
+      btn.textContent=`جاري الترجمة ${i+1} / ${all.length}`;
+      await pool(lines,l=>tr1(l.trim()),run);
+      if(!run()){busy=false;return}
+      for(const line of lines){done++;
+        body+=`<p dir="auto"><b>${esc(cache[line.trim()])}</b><br><span style="color:#666">${esc(line)}</span></p>`;
+      }
+    }}catch(e){failed=true;body+='<p><b>توقفت الترجمة هنا، والملف غير كامل.</b></p>'}
+  busy=false;
+  if(!done){btn.textContent=failed?'تعذّرت الترجمة، حاول لاحقاً':'لا يوجد نص للترجمة';return}
+  const name=(failed?'ترجمة ناقصة - ':'ترجمة - ')+src.name.replace(/\.\w+$/,'')+'.doc';
+  const blob=new Blob(['\ufeff<html dir="rtl"><head><meta charset="utf-8"></head><body>'+body+'</body></html>'],{type:'application/msword'});
+  const plain=new DOMParser().parseFromString(body.replace(/<\/(p|h3)>|<br>/g,'$&\n'),'text/html').body.textContent;
+  try{await idb('put',{id:'f'+Date.now(),sid:src.sid,name,blob,text:plain,marks:[]});listFiles(src.sid)}catch(e){}
+  const l=document.createElement('a');l.href=URL.createObjectURL(blob);l.download=name;l.textContent=(failed?'حُفظ جزء فقط. ':'تم الحفظ. ')+'اضغط للتنزيل';btn.replaceWith(l);
+}
+async function translate(rows,my){
+  const out=$('#ar'),say2=t=>{out.hidden=false;out.textContent=t};
+  if(!rows.length)return say2('لا يوجد نص قابل للترجمة بهذه الصفحة (قد تكون صورة).');
+  try{await pool(rows.filter(r=>/\p{L}{2}/u.test(r[0])),async([text,o])=>{
+      await tr1(text);
+      if(my!=job)return;o.textContent=cache[text];o.dir='auto';
+    },()=>my==job)
+  }catch(e){if(my==job)say2('تعذّرت الترجمة (انتهت الحصة المجانية لليوم أو لا يوجد إنترنت).')}
 }
 const keep=()=>idb('put',F).catch(()=>say('لم يتم حفظ الملصق'));
 v.addEventListener('click',e=>{
   const t=e.target;
   if(t.id=='x'){v.hidden=true;job++;return}
-  if(t.id=='qz'){v.hidden=true;job++;cur=F.sid;tab='quiz';sumPick=F.id;render();return runQuiz()}
-  
-  if(t.id=='sm'){v.hidden=true;job++;cur=F.sid;tab='sum';sumPick=F.id;render();return runSum()}
+  if(t.id=='sv')return saveAll(t);
   if(t.id=='pv'&&n>0){n--;return show()}
   if(t.id=='nx'&&n<pages.length-1){n++;return show()}
   if(t.classList.contains('mk')){if(!t.dataset.del){t.dataset.del=1;t.textContent='✕ حذف؟';return}F.marks.splice(t.dataset.i,1);keep();return marks()}
@@ -238,325 +281,7 @@ v.addEventListener('click',e=>{
   const r=pg.getBoundingClientRect();
   F.marks.push({p:n,x:(e.clientX-r.left)/r.width*100,y:(e.clientY-r.top)/r.height*100,text,t:kind=='t',c:$('#hc').value});keep();marks();
 });
-
-/* ---- المترجم المدمج: نموذج ينزل مرة واحدة ويعمل داخل الجهاز ---- */
-const TF='https://cdn.jsdelivr.net/npm/@xenova/transformers@2.17.2',engines={},trCache={};
-let tfp,trBusy=false;
-const prog=t=>{const e=$('#prog');e.hidden=!t;e.textContent=t||''};
-function engine(key){
-  return engines[key]??=(async()=>{
-    try{
-      prog('جاري تحضير المترجم… أول مرة ينزل بحدود 80–100 ميغابايت، يفضّل عبر الواي فاي');
-      const lib=await(tfp??=import(TF));lib.env.allowLocalModels=false;
-      const got={};
-      const pipe=await lib.pipeline('translation','Xenova/opus-mt-'+key,{progress_callback:p=>{
-        if(p.status=='done'&&/onnx/.test(p.file))prog('اكتمل التنزيل، جاري تشغيل المترجم… ممكن يأخذ دقيقة أو أكثر والصفحة تتجمد مؤقتاً. لا تسدها.');
-        if(p.status=='progress'){got[p.file]=p.loaded;prog('تنزيل المترجم: '+Math.round(Object.values(got).reduce((a,b)=>a+b,0)/1048576)+' ميغابايت')}}});
-      return async x=>(await pipe(x,{max_new_tokens:512}))[0].translation_text;
-    }finally{prog()}
-  })().catch(e=>{delete engines[key];tfp=undefined;throw e});
-}
-async function tr1(text){
-  if(!/\p{L}{2}/u.test(text))return '';
-  if(trCache[text])return trCache[text];
-  const run=await engine(isAr(text)?'ar-en':'en-ar'),out=[];
-  for(const part of text.match(/[\s\S]{1,350}(\s|$)|[\s\S]{1,350}/g)){
-    out.push(await run(part.trim()));await new Promise(r=>setTimeout(r));
-  }
-  return trCache[text]=out.join(' ');
-}
-const trLine=t=>t?`<span class="tr" dir="auto">${esc(t)}</span>`:'';
-/* يترجم ملخصاً أو مجموعة أسئلة ويحفظ الترجمة مع المادة */
-async function translateCard(btn,s,item){
-  if(trBusy)return say('انتظر حتى تنتهي الترجمة الحالية.');trBusy=true;
-  const label=btn.textContent;
-  try{
-    const jobs=[];
-    if(item.points){item.tr??=[];item.points.forEach((p,j)=>jobs.push([item.tr,j,p]))}
-    else for(const q of item.q){
-      q.tr??={o:[]};
-      jobs.push([q.tr,'question',q.question.replace('______','...')]);
-      if(q.type=='mcq')q.options.forEach((o,k)=>jobs.push([q.tr.o,k,o]));
-      if(q.type=='essay')jobs.push([q.tr,'answer',q.answer]);
-      if(q.why)jobs.push([q.tr,'why',q.why.replace(/^(الصحيح|Correct): /,'')]);
-    }
-    for(let i=0;i<jobs.length;i++){
-      const [to,key,text]=jobs[i];
-      btn.textContent=`جاري الترجمة ${i+1} / ${jobs.length}`;say(btn.textContent);
-      to[key]??=await tr1(text);
-    }
-    say('تمت الترجمة');
-  }catch(e){console.error(e);say('تعذّر تشغيل المترجم. تأكد من الإنترنت (مطلوب أول مرة) وحاول ثانية.');prog('تعذّر تشغيل المترجم. صوّر هذه الرسالة (اضغط عليها لإغلاقها): '+String(e?.message||e).slice(0,200));$('#prog').onclick=()=>prog()}
-  trBusy=false;btn.textContent=label;
-  if(!S.includes(s))return;
-  save(s);if(cur==s.id&&(tab=='sum'||tab=='quiz')){const y=scrollY,m=$('#status').textContent;render();scrollTo(0,y);say(m)}
-}
-/* ---- التلخيص: يعمل على الجهاز، بلا إنترنت وبلا حدود ---- */
-let sumPick=null,sumBusy=false;
-const UP2='<label>أضف ملف المحاضرة (PDF، Word، PowerPoint)<input type="file" id="up2" accept=".pdf,.docx,.pptx"></label>';
-app.addEventListener('change',async e=>{
-  if(e.target.id!='up2')return;const f=e.target.files[0],sid=cur;if(!f)return;
-  if(!/\.(pdf|docx|pptx)$/i.test(f.name)){e.target.value='';return say('ارفع ملف PDF أو Word ‏(docx) أو PowerPoint ‏(pptx).')}
-  const id='f'+Date.now();
-  try{await idb('put',{id,sid,name:f.name,blob:f,marks:[]})}catch(x){return say('لم يتم حفظ الملف، ربما المساحة ممتلئة')}
-  const sel=$('#sf');if(cur!=sid||!sel)return;
-  sel.add(new Option(f.name,id,true,true));$('#sx').value='';sumPick=id;say('تم رفع الملف واختياره');if(tab=='quiz')runQuiz();
-});
-const sumView=s=>`<p>يستخرج أهم الجمل من المحاضرة كما وردت فيها. مجاني وبلا حدود.</p>
-${UP2}<label>أو اختر ملفاً مرفوعاً<select id="sf"><option value="">— أو الصق النص بالأسفل —</option></select></label>
-<label>أو الصق نص المحاضرة<textarea id="sx" rows="4" dir="auto"></textarea></label>
-<div class="row"><select id="sl" aria-label="طول الملخص"><option value="0.1">مختصر جداً</option><option value="0.2" selected>متوسط</option><option value="0.35">مفصّل</option></select><button class="go" data-sum="run">لخّص</button></div>
-<p id="sm2" role="status"></p>`+(s.sums||[]).map((m,i)=>`<div class="item sum" style="display:block"><b>${esc(m.title)}</b><p dir="auto"><small>الكلمات المهمة: ${esc(m.keys)}</small></p>${m.points.map((p,j)=>`<p dir="auto">• ${esc(p)}${trLine(m.tr?.[j])}</p>`).join('')}<div class="row"><button data-sum="tr" data-i="${i}">ترجمة الملخص</button><button data-sum="dl" data-i="${i}">تنزيل PDF</button><button data-sum="rm" data-i="${i}" aria-label="حذف">✕</button></div></div>`).join('');
-async function sumFiles(sid){
-  try{const l=(await files()).filter(f=>f.sid==sid),el=$('#sf');if(!el)return;
-    el.insertAdjacentHTML('beforeend',l.map(f=>`<option value="${esc(f.id)}">${esc(f.name)}</option>`).join(''));
-    if(l.some(f=>f.id==sumPick))el.value=sumPick}catch(e){say('تعذّر فتح مخزن الملفات')}
-}
-async function textOf(f){
-  if(f.text)return f.text;
-  const ext=f.name.split('.').pop().toLowerCase();
-  if(ext=='pdf'){
-    pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
-    const d=await pdfjsLib.getDocument({data:await f.blob.arrayBuffer(),isEvalSupported:false}).promise;let out='';
-    for(let i=1;i<=d.numPages;i++){
-      const p=await d.getPage(i);let prev=null;
-      for(const l of await linesOf(p,p.getViewport({scale:1}))){
-        const brk=prev&&(/[.!?؟:]\s*$/.test(prev.str)||/^\s*([•▪●◦\-–*]|\d+[.)])/.test(l.str)||l.y-prev.y>prev.h*1.9||l.y<prev.y||prev.h>l.h*1.2);
-        out+=(prev?(brk?'\n':' '):'')+l.str;prev=l}
-      out+='\n';
-    }
-    return out;
-  }
-  const z=await JSZip.loadAsync(f.blob),num=x=>+x.match(/\d+/)[0];
-  if(ext=='docx')return xml(await z.file('word/document.xml').async('string'));
-  if(ext=='pptx')return(await Promise.all(Object.keys(z.files).filter(k=>/^ppt\/slides\/slide\d+\.xml$/.test(k)).sort((a,b)=>num(a)-num(b)).map(async k=>xml(await z.file(k).async('string'))))).join('\n');
-  throw new Error('old');
-}
-const STOP=new Set('في من على الى عن مع هذا هذه ذلك تلك التي الذي الذين هو هي هم ان او ثم كما قد لا ما لم لن كل بعض غير بين عند حيث اذا كان كانت يكون تكون يتم تم و the a an and or of to in on for with is are was were be been by as at it its this that these those from can will may which who what how not but if than then there their they we you he she has have had do does also such into more most some any all other one two'.split(' '));
-const words=t=>(t.toLowerCase().replace(/[ً-ٟـ]/g,'').replace(/[أإآ]/g,'ا').replace(/ى/g,'ي').replace(/ة/g,'ه').match(/\p{L}{2,}/gu)||[]).map(w=>w.replace(/^(وال|بال|كال|فال|لل|ال)(?=.{3})/,'')).filter(w=>!STOP.has(w));
-function summarize(text,ratio){
-  const seen=new Set();
-  const all=text.split(/\n+|(?<=[.!?؟؛])\s+/).map(x=>x.replace(/^\s*[•▪●◦\-–*]+\s*/,'').replace(/\s+/g,' ').trim())
-    .filter(x=>x.length>=25&&x.length<=600&&!seen.has(x)&&seen.add(x));
-  const freq={},W=all.map(x=>[...new Set(words(x))]);
-  W.forEach(w=>w.forEach(k=>freq[k]=(freq[k]||0)+1));
-  const score=all.map((x,i)=>W[i].reduce((a,k)=>a+(freq[k]>1?freq[k]:0),0)/Math.pow(W[i].length+3,.8)
-    *(/تعريف|يعرف|يُعرَّف|هو |هي |أنواع|أهم|خصائص|مراحل|أسباب|defin|means|refers|types|important|is an? |are /i.test(x)?1.35:1));
-  const want=Math.min(all.length,Math.max(5,Math.min(60,Math.round(all.length*ratio)))),pick=[];
-  for(const i of [...all.keys()].sort((a,b)=>score[b]-score[a])){
-    if(pick.length>=want)break;
-    if(W[i].length<3)continue;
-    if(pick.some(j=>{const c=W[i].filter(k=>W[j].includes(k)).length;return c/(W[i].length+W[j].length-c)>.6}))continue;
-    pick.push(i);
-  }
-  const low=text.toLowerCase().match(/\p{L}{3,}/gu)||[],count={};
-  low.forEach(w=>{const k=words(w)[0];if(k){count[k]??={n:0,w};count[k].n++}});
-  return {points:pick.sort((a,b)=>a-b).map(i=>all[i]),keys:Object.values(count).sort((a,b)=>b.n-a.n).slice(0,8).map(x=>x.w).join('، ')};
-}
-async function runSum(){
-  const s=S.find(x=>x.id==cur),msg=t=>{const e=$('#sm2');if(e)e.textContent=t};
-  if(!s||sumBusy)return;sumBusy=true;
-  try{
-    const pasted=$('#sx').value.trim(),id=$('#sf').value||sumPick,ratio=+$('#sl').value;
-    let text=pasted,title='ملخص نص ملصوق';
-    if(!pasted){
-      const f=id&&await idb('get',id);
-      if(!f)return msg('اختر ملفاً أو الصق نصاً أولاً.');
-      msg('جاري قراءة الملف…');text=await textOf(f);title='ملخص '+f.name;
-    }
-    const r=summarize(text,ratio);
-    if(!r.points.length)return msg('لم أجد نصاً كافياً. قد يكون الملف صوراً ممسوحة (سكانر)، أو النص قصير جداً.');
-    s.sums=[{title,...r},...(s.sums||[])];sumPick=null;save(s);render();
-  }catch(e){console.error(e);msg(e.message=='old'?'صيغة قديمة، احفظ الملف بصيغة PDF وارفعه من جديد.':'تعذّرت قراءة الملف. تأكد من الإنترنت ومن سلامة الملف.')}
-  finally{sumBusy=false}
-}
-app.addEventListener('click',async e=>{
-  const b=e.target.closest('[data-sum]');if(!b)return;
-  const s=S.find(x=>x.id==cur),a=b.dataset.sum,i=+b.dataset.i;
-  if(a=='run')return runSum();
-  const m=s.sums[i];
-  if(a=='tr')return translateCard(b,s,m);
-  if(a=='rm'){if(b.textContent=='✕')return b.textContent='تأكيد الحذف';s.sums=s.sums.filter(x=>x!=m);save(s);render()}
-  else if(a=='dl')savePdf(m.title,sumBlocks(m));
-});
-/* ---- أسئلة امتحانية: تُستخرج على الجهاز بدون أي خدمة خارجية ---- */
-let qzBusy=false,downloads=null;
-const ready=Promise.resolve(window.claude?.use('downloads')).then(d=>{downloads=d||null},()=>{});
-async function saveFile(name,data){
-  await ready;
-  if(!downloads){if(window.claude)return say('التنزيل غير متاح هنا.');const ext=name.split('.').pop().toLowerCase(),types={pdf:'application/pdf',zip:'application/zip',txt:'text/plain;charset=utf-8',docx:'application/vnd.openxmlformats-officedocument.wordprocessingml.document',pptx:'application/vnd.openxmlformats-officedocument.presentationml.presentation'};
-    const blob=data instanceof Blob&&data.type?data:new Blob([data],{type:types[ext]||'application/octet-stream'});
-    const l=document.createElement('a');l.href=URL.createObjectURL(blob);l.download=name;document.body.append(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(l.href),60000);say('تم التنزيل: '+name);return}
-  try{await downloads.save({filename:name,data});say('تم التنزيل')}
-  catch(e){if(e.code!='declined')say('تعذّر التنزيل، حاول مرة ثانية.')}
-}
-const qzView=s=>`<p>ارفع المحاضرة أو اخترها، وتطلع الأسئلة تلقائياً من جملها. مجاني وبلا حدود.</p>
-${UP2}<label>أو اختر ملفاً مرفوعاً<select id="sf"><option value="">— أو الصق النص بالأسفل —</option></select></label>
-<label>أو الصق نص المحاضرة<textarea id="sx" rows="4" dir="auto"></textarea></label>
-<div class="row"><select id="qt" aria-label="نوع الأسئلة"><option value="mix">منوّعة</option><option value="mcq">اختيار من متعدد</option><option value="tf">صح وخطأ</option><option value="essay">مقالية</option></select><select id="qn" aria-label="عدد الأسئلة"><option value="5">5 أسئلة</option><option value="10" selected>10 أسئلة</option><option value="20">20 سؤال</option></select></div>
-<div class="row"><button class="go" data-q="run">ولّد أسئلة جديدة</button></div>
-<p id="sm2" role="status"></p>`+(s.quiz||[]).map(quizCard).join('');
-function quizCard(z,i){
-  const graded=z.q.filter(q=>q.type!='essay'),done=graded.filter(q=>q.pick!=null),good=done.filter(q=>q.pick==q.answer).length;
-  return `<section class="quiz"><h2 dir="auto">${esc(z.title)}</h2>${graded.length?`<p><small>النتيجة: ${good} من ${graded.length} (أجبت على ${done.length})</small></p>`:''}`
-  +z.q.map((q,j)=>`<div class="item q"><p dir="auto"><b>${j+1}. ${esc(q.question)}</b>${trLine(q.tr?.question)}</p>`
-    +(q.type=='essay'
-      ?`<button data-q="show" data-i="${i}" data-j="${j}">${q.open?'إخفاء الجواب':'أظهر الجواب'}</button>${q.open?`<p dir="auto">${esc(q.answer)}${trLine(q.tr?.answer)}</p>`:''}`
-      :q.options.map((o,k)=>`<button class="opt ${q.pick!=null?(k==q.answer?'ok':k==q.pick?'no':''):''}" dir="auto" data-q="pick" data-i="${i}" data-j="${j}" data-k="${k}">${q.pick!=null&&k==q.answer?'✓ ':q.pick==k?'✗ ':''}${esc(o)}${trLine(q.tr?.o?.[k])}</button>`).join('')
-        +(q.pick!=null&&q.why?`<p dir="auto"><small>${esc(q.why)}</small>${trLine(q.tr?.why)}</p>`:''))+'</div>').join('')
-  +`<div class="row"><button data-q="redo" data-i="${i}">إعادة الحل</button><button data-q="tr" data-i="${i}">ترجمة الأسئلة</button><button data-q="dl" data-i="${i}">تنزيل PDF</button><button data-q="rm" data-i="${i}">حذف</button></div></section>`;
-}
-function tidy(list){
-  return (Array.isArray(list)?list:[]).map(q=>{
-    if(!q||!q.question)return null;
-    if(q.type=='essay')return {type:'essay',question:String(q.question),answer:String(q.answer??'')};
-    if(!Array.isArray(q.options)||q.options.length<2||!Number.isInteger(q.answer)||!q.options[q.answer])return null;
-    let o=q.options.map((t,i)=>({t:String(t),ok:i==q.answer}));
-    if(q.type!='tf')o=o.map(x=>[Math.random(),x]).sort((a,b)=>a[0]-b[0]).map(x=>x[1]);
-    return {type:q.type=='tf'?'tf':'mcq',question:String(q.question),options:o.map(x=>x.t),answer:o.findIndex(x=>x.ok),why:String(q.why??'')};
-  }).filter(Boolean);
-}
-const isAr=t=>(t.match(/[؀-ۿ]/g)||[]).length>(t.match(/[A-Za-z]/g)||[]).length;
-const mix=a=>a.map(x=>[Math.random(),x]).sort((x,y)=>x[0]-y[0]).map(x=>x[1]);
-const toks=t=>t.match(/\p{L}[\p{L}\p{M}]{3,}/gu)||[];
-function makeQuestions(text,n,type){
-  const count={};
-  for(const w of toks(text)){const k=words(w)[0];if(k){count[k]??={k,w,n:0};count[k].n++}}
-  const keys=Object.values(count).sort((a,b)=>b.n-a.n).slice(0,80);
-  const sents=mix(summarize(text,.35).points),used=new Set(),out=[];
-  const best=line=>toks(line).map(w=>({w,c:count[words(w)[0]]})).filter(x=>x.c&&!used.has(x.c.k)).sort((a,b)=>b.c.n-a.c.n)[0];
-  const others=(line,x,m)=>{const have=new Set(words(line));return mix(keys.filter(c=>c.k!=x.c.k&&!have.has(c.k)&&isAr(c.w)==isAr(x.w))).slice(0,m).map(c=>c.w)};
-  const make={
-    mcq(line){
-      const x=best(line);if(!x)return;const o=others(line,x,3);if(o.length<3)return;used.add(x.c.k);
-      return {type:'mcq',question:line.replace(x.w,'______'),options:[x.w,...o],answer:0,why:''};
-    },
-    tf(line){
-      const ar=isAr(line),options=ar?['صح','خطأ']:['True','False'];
-      if(Math.random()<.5)return {type:'tf',question:line,options,answer:0,why:''};
-      const x=best(line);if(!x)return;const [o]=others(line,x,1);if(!o)return;used.add(x.c.k);
-      return {type:'tf',question:line.replace(x.w,o),options,answer:1,why:(ar?'الصحيح: ':'Correct: ')+line};
-    },
-    essay(line){
-      const ar=isAr(line);
-      const m=ar?line.match(/^(.{3,45}?)\s+(?:هو|هي|يُعرف|يعرف|تُعرف|تعرف)\s/):line.match(/^(?:an? |the )?(.{3,45}?)\s+(?:is|are|refers to|means)\s/i);
-      if(m&&!/^(it|this|that|there|these|those|they|he|she|هذا|هذه|وهو|وهي)$/i.test(m[1].trim()))return {type:'essay',question:(ar?'عرّف: ':'Define: ')+m[1],answer:line};
-      const x=best(line);if(!x)return;used.add(x.c.k);
-      return {type:'essay',question:ar?`اشرح ما ورد في المحاضرة عن «${x.w}».`:`Explain what the lecture says about "${x.w}".`,answer:sents.filter(t=>words(t).includes(x.c.k)).slice(0,3).join(' ')};
-    }
-  };
-  for(const line of sents){
-    if(out.length>=n)break;
-    const q=make[type=='mix'?['mcq','tf','essay'][out.length%3]:type](line);
-    if(q)out.push(q);
-  }
-  return out;
-}
-async function runQuiz(){
-  const s=S.find(x=>x.id==cur),msg=t=>{const e=$('#sm2');if(e)e.textContent=t};
-  if(!s||qzBusy)return;qzBusy=true;
-  const pasted=$('#sx').value.trim(),id=$('#sf').value||sumPick,n=+$('#qn').value,type=$('#qt').value;
-  try{
-    let text=pasted,title='أسئلة من نص ملصوق';
-    if(!pasted){
-      const f=id&&await idb('get',id);
-      if(!f)return msg('ارفع ملف المحاضرة أو اختره أو الصق نصاً أولاً.');
-      msg('جاري استخراج الأسئلة…');text=await textOf(f);title='أسئلة '+f.name;
-    }
-    const q=tidy(makeQuestions(text,n,type));
-    if(!q.length)return msg('لم أجد نصاً كافياً. قد يكون الملف صوراً ممسوحة (سكانر)، أو النص قصير جداً.');
-    if(!S.includes(s))return;
-    s.quiz=[{title,q},...(s.quiz||[])];sumPick=null;save(s);
-    if(cur==s.id&&tab=='quiz')render();
-  }catch(e){console.error(e);msg('تعذّرت قراءة الملف. تأكد من الإنترنت ومن سلامة الملف.')}
-  finally{qzBusy=false}
-}
-app.addEventListener('click',e=>{
-  const b=e.target.closest('[data-q]');if(!b)return;
-  const s=S.find(x=>x.id==cur),a=b.dataset.q,{i,j,k}=b.dataset;
-  if(a=='run')return runQuiz();
-  const z=s.quiz[i];
-  if(a=='tr')return translateCard(b,s,z);
-  if(a=='pick'){if(z.q[j].pick!=null)return;z.q[j].pick=+k}
-  else if(a=='show')z.q[j].open=!z.q[j].open;
-  else if(a=='redo')z.q.forEach(q=>{delete q.pick;q.open=false});
-  else if(a=='rm'){if(b.textContent=='حذف')return b.textContent='تأكيد الحذف';s.quiz=s.quiz.filter(x=>x!=z)}
-  else if(a=='dl')return savePdf(z.title,quizBlocks(z));
-  save(s);const y=scrollY;render();scrollTo(0,y);
-});
-/* ---- نسخة احتياطية لنقل المواد والملفات بين الأجهزة ---- */
-app.addEventListener('click',async e=>{
-  const a=e.target.dataset.bk;if(!a)return;
-  if(a=='load')return $('#bk').click();
-  try{
-    const z=new JSZip(),list=await files();
-    list.forEach(f=>z.file('f/'+f.id,f.blob));
-    z.file('data.json',JSON.stringify({S,files:list.map(({blob,...m})=>({...m,mime:blob.type}))}));
-    await saveFile('دفتر المواد - نسخة.zip',await z.generateAsync({type:'blob'}));say('تم إنشاء النسخة، ستجدها في التنزيلات');
-  }catch(x){console.error(x);say('تعذّر إنشاء النسخة')}
-});
-app.addEventListener('change',async e=>{
-  if(e.target.id!='bk')return;const file=e.target.files[0];if(!file)return;
-  try{
-    const z=await JSZip.loadAsync(file),data=JSON.parse(await z.file('data.json').async('string'));
-    for(const {mime,...m} of data.files){const b=await z.file('f/'+m.id).async('blob');await idb('put',{...m,blob:new Blob([b],{type:mime})})}
-    for(const n of data.S){const i=S.findIndex(x=>x.id==n.id);i<0?S.push(n):S[i]=n}
-    S.sort((a,b)=>a.id.localeCompare(b.id));local();render();say('تم استرجاع النسخة');
-  }catch(x){console.error(x);say('هذا الملف ليس نسخة صالحة')}
-});
-/* ---- تنزيل PDF: ترسم الصفحات في المتصفح حتى يظهر العربي صحيحاً ---- */
-async function savePdf(name,blocks){
-  if(!window.PDFLib)return say('تعذّر تحميل أداة PDF. تأكد من الإنترنت وأعد فتح الصفحة.');
-  say('جاري تجهيز ملف PDF…');
-  try{
-    await Promise.all([document.fonts.load('28px Tajawal','اختبار'),document.fonts.load('700 28px Tajawal','اختبار')]).catch(()=>{});
-    const W=1240,H=1754,M=90,pages=[];let c,g,y;
-    const page=()=>{c=document.createElement('canvas');c.width=W;c.height=H;g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,W,H);pages.push(c);y=M};
-    page();
-    for(const b of blocks){
-      if(b.br){if(y>M)page();continue}
-      const size=b.size||28,ar=/[؀-ۿ]/.test(b.text),font=`${b.bold?700:400} ${size}px Tajawal,sans-serif`,indent=b.indent||0;
-      g.font=font;
-      const lines=[''];
-      for(const w of String(b.text).split(/\s+/).filter(Boolean)){
-        const next=(lines.at(-1)+' '+w).trim();
-        if(lines.at(-1)&&g.measureText(next).width>W-2*M-indent)lines.push(w);else lines[lines.length-1]=next;
-      }
-      for(const line of lines){
-        if(y+size*1.6>H-M)page();
-        g.font=font;g.fillStyle=b.color||'#111';g.textBaseline='top';
-        g.direction=ar?'rtl':'ltr';g.textAlign=ar?'right':'left';
-        g.fillText(line,ar?W-M-indent:M+indent,y,W-2*M-indent);y+=size*1.6;
-      }
-      y+=b.gap??8;
-    }
-    const doc=await PDFLib.PDFDocument.create();
-    for(const p of pages){const img=await doc.embedJpg(p.toDataURL('image/jpeg',.92));doc.addPage([595,842]).drawImage(img,{x:0,y:0,width:595,height:842})}
-    say('');await saveFile(name.replace(/\.(pdf|docx|pptx)$/i,'')+'.pdf',new Blob([await doc.save()],{type:'application/pdf'}));
-  }catch(e){console.error(e);say('تعذّر إنشاء ملف PDF.')}
-}
-const TRC='#2f2d8f';
-function sumBlocks(m){
-  const b=[{text:m.title,size:40,bold:true,gap:16},{text:'الكلمات المهمة: '+m.keys,size:24,color:'#555',gap:24}];
-  m.points.forEach((p,j)=>{b.push({text:'• '+p,gap:4});if(m.tr?.[j])b.push({text:m.tr[j],color:TRC,size:25,indent:30});b.push({text:' ',size:8,gap:0})});
-  return b;
-}
-function quizBlocks(z){
-  const b=[{text:z.title,size:40,bold:true,gap:24}];
-  z.q.forEach((q,n)=>{
-    b.push({text:`${n+1}. ${q.question}`,bold:true});
-    if(q.tr?.question)b.push({text:q.tr.question,color:TRC,size:25});
-    q.options?.forEach((o,k)=>b.push({text:`${k+1}) ${o}`+(q.tr?.o?.[k]?` — ${q.tr.o[k]}`:''),indent:40,gap:2}));
-    b.push({text:' ',size:q.type=='essay'?60:14,gap:0});
-  });
-  b.push({br:true},{text:'الأجوبة',size:36,bold:true,gap:20});
-  z.q.forEach((q,n)=>{
-    b.push({text:`${n+1}. ${q.options?q.options[q.answer]:q.answer}`});
-    if(q.tr?.answer)b.push({text:q.tr.answer,color:TRC,size:25});
-    if(q.why)b.push({text:q.why,color:'#555',size:24,indent:30});
-  });
-  return b;
-}
+v.addEventListener('change',e=>{if(e.target.id=='au')show()});
 load();
 </script>
 </body>

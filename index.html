@@ -41,11 +41,14 @@ nav button{padding:8px 1px;font-size:13px}
 .q{display:block}.q p{margin:0 0 8px}.opt{display:block;width:100%;text-align:start;margin:6px 0;font-weight:400}.opt.ok{border:2px solid #1c9d5b;font-weight:700}.opt.no{border:2px solid #d63a4a}
 .quiz h2{font-size:19px;margin-top:18px;overflow-wrap:anywhere}
 nav button{min-width:0}
+.tr{display:block;color:var(--main);font-size:14px;font-weight:400}
+#prog{position:fixed;inset-inline:8px;bottom:8px;z-index:20;background:var(--ink);color:var(--bg);padding:8px 12px;border-radius:10px;font-size:14px}
 </style>
 </head>
 <body>
 <main><div id="app">جاري التحميل…</div><p id="status" role="status"></p></main>
 <div id="v" hidden></div>
+<div id="prog" role="status" hidden></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <script>
@@ -233,6 +236,58 @@ v.addEventListener('click',e=>{
   const r=pg.getBoundingClientRect();
   F.marks.push({p:n,x:(e.clientX-r.left)/r.width*100,y:(e.clientY-r.top)/r.height*100,text,t:kind=='t',c:$('#hc').value});keep();marks();
 });
+
+/* ---- المترجم المدمج: نموذج ينزل مرة واحدة ويعمل داخل الجهاز ---- */
+const TF='https://cdn.jsdelivr.net/npm/@xenova/transformers@2.17.2',engines={},trCache={};
+let tfp,trBusy=false;
+const prog=t=>{const e=$('#prog');e.hidden=!t;e.textContent=t||''};
+function engine(key){
+  return engines[key]??=(async()=>{
+    try{
+      prog('جاري تحضير المترجم… أول مرة ينزل بحدود 80–100 ميغابايت، يفضّل عبر الواي فاي');
+      const lib=await(tfp??=import(TF));lib.env.allowLocalModels=false;
+      const got={};
+      const pipe=await lib.pipeline('translation','Xenova/opus-mt-'+key,{progress_callback:p=>{
+        if(p.status=='progress'){got[p.file]=p.loaded;prog('تنزيل المترجم: '+Math.round(Object.values(got).reduce((a,b)=>a+b,0)/1048576)+' ميغابايت')}}});
+      return async x=>(await pipe(x,{max_new_tokens:512}))[0].translation_text;
+    }finally{prog()}
+  })().catch(e=>{delete engines[key];tfp=undefined;throw e});
+}
+async function tr1(text){
+  if(!/\p{L}{2}/u.test(text))return '';
+  if(trCache[text])return trCache[text];
+  const run=await engine(isAr(text)?'ar-en':'en-ar'),out=[];
+  for(const part of text.match(/[\s\S]{1,350}(\s|$)|[\s\S]{1,350}/g)){
+    out.push(await run(part.trim()));await new Promise(r=>setTimeout(r));
+  }
+  return trCache[text]=out.join(' ');
+}
+const trLine=t=>t?`<span class="tr" dir="auto">${esc(t)}</span>`:'';
+/* يترجم ملخصاً أو مجموعة أسئلة ويحفظ الترجمة مع المادة */
+async function translateCard(btn,s,item){
+  if(trBusy)return say('انتظر حتى تنتهي الترجمة الحالية.');trBusy=true;
+  const label=btn.textContent;
+  try{
+    const jobs=[];
+    if(item.points){item.tr??=[];item.points.forEach((p,j)=>jobs.push([item.tr,j,p]))}
+    else for(const q of item.q){
+      q.tr??={o:[]};
+      jobs.push([q.tr,'question',q.question.replace('______','...')]);
+      if(q.type=='mcq')q.options.forEach((o,k)=>jobs.push([q.tr.o,k,o]));
+      if(q.type=='essay')jobs.push([q.tr,'answer',q.answer]);
+      if(q.why)jobs.push([q.tr,'why',q.why.replace(/^(الصحيح|Correct): /,'')]);
+    }
+    for(let i=0;i<jobs.length;i++){
+      const [to,key,text]=jobs[i];
+      btn.textContent=`جاري الترجمة ${i+1} / ${jobs.length}`;say(btn.textContent);
+      to[key]??=await tr1(text);
+    }
+    say('تمت الترجمة');
+  }catch(e){console.error(e);say('تعذّر تشغيل المترجم. تأكد من الإنترنت (مطلوب أول مرة) وحاول ثانية.')}
+  trBusy=false;btn.textContent=label;
+  if(!S.includes(s))return;
+  save(s);if(cur==s.id&&(tab=='sum'||tab=='quiz')){const y=scrollY,m=$('#status').textContent;render();scrollTo(0,y);say(m)}
+}
 /* ---- التلخيص: يعمل على الجهاز، بلا إنترنت وبلا حدود ---- */
 let sumPick=null,sumBusy=false;
 const UP2='<label>أضف ملف المحاضرة (PDF، Word، PowerPoint)<input type="file" id="up2" accept=".pdf,.docx,.pptx"></label>';
@@ -248,7 +303,7 @@ const sumView=s=>`<p>يستخرج أهم الجمل من المحاضرة كما
 ${UP2}<label>أو اختر ملفاً مرفوعاً<select id="sf"><option value="">— أو الصق النص بالأسفل —</option></select></label>
 <label>أو الصق نص المحاضرة<textarea id="sx" rows="4" dir="auto"></textarea></label>
 <div class="row"><select id="sl" aria-label="طول الملخص"><option value="0.1">مختصر جداً</option><option value="0.2" selected>متوسط</option><option value="0.35">مفصّل</option></select><button class="go" data-sum="run">لخّص</button></div>
-<p id="sm2" role="status"></p>`+(s.sums||[]).map((m,i)=>`<div class="item sum" style="display:block"><b>${esc(m.title)}</b><p dir="auto"><small>الكلمات المهمة: ${esc(m.keys)}</small></p>${m.points.map((p,j)=>`<p dir="auto">• ${esc(p)}</p>`).join('')}<div class="row"><button data-sum="dl" data-i="${i}">تنزيل</button><button data-sum="rm" data-i="${i}" aria-label="حذف">✕</button></div></div>`).join('');
+<p id="sm2" role="status"></p>`+(s.sums||[]).map((m,i)=>`<div class="item sum" style="display:block"><b>${esc(m.title)}</b><p dir="auto"><small>الكلمات المهمة: ${esc(m.keys)}</small></p>${m.points.map((p,j)=>`<p dir="auto">• ${esc(p)}${trLine(m.tr?.[j])}</p>`).join('')}<div class="row"><button data-sum="tr" data-i="${i}">ترجمة الملخص</button><button data-sum="dl" data-i="${i}">تنزيل</button><button data-sum="rm" data-i="${i}" aria-label="حذف">✕</button></div></div>`).join('');
 async function sumFiles(sid){
   try{const l=(await files()).filter(f=>f.sid==sid),el=$('#sf');if(!el)return;
     el.insertAdjacentHTML('beforeend',l.map(f=>`<option value="${esc(f.id)}">${esc(f.name)}</option>`).join(''));
@@ -317,8 +372,9 @@ app.addEventListener('click',async e=>{
   const s=S.find(x=>x.id==cur),a=b.dataset.sum,i=+b.dataset.i;
   if(a=='run')return runSum();
   const m=s.sums[i];
+  if(a=='tr')return translateCard(b,s,m);
   if(a=='rm'){if(b.textContent=='✕')return b.textContent='تأكيد الحذف';s.sums=s.sums.filter(x=>x!=m);save(s);render()}
-  else if(a=='dl')saveFile(m.title.replace(/\.\w+$/,'')+'.txt','\ufeff'+m.title+'\n\n'+m.points.map(p=>'• '+p).join('\n'));
+  else if(a=='dl')saveFile(m.title.replace(/\.\w+$/,'')+'.txt','\ufeff'+m.title+'\n\n'+m.points.map((p,j)=>'• '+p+(m.tr?.[j]?'\n  '+m.tr[j]:'')).join('\n'));
 });
 /* ---- أسئلة امتحانية: تُستخرج على الجهاز بدون أي خدمة خارجية ---- */
 let qzBusy=false,downloads=null;
@@ -338,12 +394,12 @@ ${UP2}<label>أو اختر ملفاً مرفوعاً<select id="sf"><option valu
 function quizCard(z,i){
   const graded=z.q.filter(q=>q.type!='essay'),done=graded.filter(q=>q.pick!=null),good=done.filter(q=>q.pick==q.answer).length;
   return `<section class="quiz"><h2 dir="auto">${esc(z.title)}</h2>${graded.length?`<p><small>النتيجة: ${good} من ${graded.length} (أجبت على ${done.length})</small></p>`:''}`
-  +z.q.map((q,j)=>`<div class="item q"><p dir="auto"><b>${j+1}. ${esc(q.question)}</b></p>`
+  +z.q.map((q,j)=>`<div class="item q"><p dir="auto"><b>${j+1}. ${esc(q.question)}</b>${trLine(q.tr?.question)}</p>`
     +(q.type=='essay'
-      ?`<button data-q="show" data-i="${i}" data-j="${j}">${q.open?'إخفاء الجواب':'أظهر الجواب'}</button>${q.open?`<p dir="auto">${esc(q.answer)}</p>`:''}`
-      :q.options.map((o,k)=>`<button class="opt ${q.pick!=null?(k==q.answer?'ok':k==q.pick?'no':''):''}" dir="auto" data-q="pick" data-i="${i}" data-j="${j}" data-k="${k}">${q.pick!=null&&k==q.answer?'✓ ':q.pick==k?'✗ ':''}${esc(o)}</button>`).join('')
-        +(q.pick!=null&&q.why?`<p dir="auto"><small>${esc(q.why)}</small></p>`:''))+'</div>').join('')
-  +`<div class="row"><button data-q="redo" data-i="${i}">إعادة الحل</button><button data-q="dl" data-i="${i}">تنزيل</button><button data-q="rm" data-i="${i}">حذف</button></div></section>`;
+      ?`<button data-q="show" data-i="${i}" data-j="${j}">${q.open?'إخفاء الجواب':'أظهر الجواب'}</button>${q.open?`<p dir="auto">${esc(q.answer)}${trLine(q.tr?.answer)}</p>`:''}`
+      :q.options.map((o,k)=>`<button class="opt ${q.pick!=null?(k==q.answer?'ok':k==q.pick?'no':''):''}" dir="auto" data-q="pick" data-i="${i}" data-j="${j}" data-k="${k}">${q.pick!=null&&k==q.answer?'✓ ':q.pick==k?'✗ ':''}${esc(o)}${trLine(q.tr?.o?.[k])}</button>`).join('')
+        +(q.pick!=null&&q.why?`<p dir="auto"><small>${esc(q.why)}</small>${trLine(q.tr?.why)}</p>`:''))+'</div>').join('')
+  +`<div class="row"><button data-q="redo" data-i="${i}">إعادة الحل</button><button data-q="tr" data-i="${i}">ترجمة الأسئلة</button><button data-q="dl" data-i="${i}">تنزيل</button><button data-q="rm" data-i="${i}">حذف</button></div></section>`;
 }
 function tidy(list){
   return (Array.isArray(list)?list:[]).map(q=>{
@@ -415,6 +471,7 @@ app.addEventListener('click',e=>{
   const s=S.find(x=>x.id==cur),a=b.dataset.q,{i,j,k}=b.dataset;
   if(a=='run')return runQuiz();
   const z=s.quiz[i];
+  if(a=='tr')return translateCard(b,s,z);
   if(a=='pick'){if(z.q[j].pick!=null)return;z.q[j].pick=+k}
   else if(a=='show')z.q[j].open=!z.q[j].open;
   else if(a=='redo')z.q.forEach(q=>{delete q.pick;q.open=false});

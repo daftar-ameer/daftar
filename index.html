@@ -38,18 +38,14 @@ nav button{padding:8px 0;font-size:13px}
 .mk{position:absolute;transform:translate(-50%,-50%);width:auto;max-width:70%;border:0;padding:2px 6px;color:#111;background:none;font-size:22px}.mk.t{font-size:13px}
 #pg{container-type:inline-size;overflow:hidden;direction:ltr}#pg .tx{direction:rtl}
 .ov{position:absolute;background:#fff3a8ee;color:#0b2a8a;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none}.ov:empty{display:none}
-#ao{display:block;white-space:pre-wrap;overflow-wrap:anywhere;min-height:60px}
-#mmw{direction:ltr;overflow:auto;background:var(--card);border:1px solid var(--line);border-radius:10px;margin:10px 0;touch-action:pan-x pan-y}
-#mmw svg{display:block;margin:auto;max-width:none}
-#mmw text{font-family:Tajawal,sans-serif;pointer-events:none}
-.mm-ed{fill:none;stroke-width:2.5;stroke-linecap:round}
-.mm-ed.an{stroke-dasharray:1;stroke-dashoffset:1;animation:mmdraw .7s ease forwards}
-.mm-nd.an{opacity:0;transform-box:fill-box;transform-origin:center;animation:mmpop .5s cubic-bezier(.3,1.5,.5,1) forwards}
-.mm-pulse{transform-box:fill-box;transform-origin:center;animation:mmpulse 3s ease-in-out infinite}
-@keyframes mmdraw{to{stroke-dashoffset:0}}
-@keyframes mmpop{from{opacity:0;transform:scale(.2)}to{opacity:1;transform:scale(1)}}
-@keyframes mmpulse{50%{transform:scale(1.12);opacity:.35}}
-@media(prefers-reduced-motion:reduce){.mm-ed.an,.mm-nd.an,.mm-pulse{animation:none;opacity:1;stroke-dashoffset:0}}
+[hidden]{display:none!important}
+.sumbox{display:block;overflow-wrap:anywhere}
+.sumbox p{margin:6px 0}
+.rb{line-height:2.7}
+ruby{ruby-position:over}
+rt{font-size:.62em;color:var(--main);font-family:Tajawal,sans-serif}
+#pg rt{color:#1d4ed8}
+.ov.wv{max-width:none;overflow:visible;background:#fff3a8cc;padding:0 1px;border-radius:2px}
 .tr{color:#1d4ed8;font-size:13px;background:#fff3a8;margin-top:8px}
 </style>
 </head>
@@ -110,7 +106,7 @@ function render(){
     return;
   }
   let h=`<div class="head" style="--c:${esc(s.color)}"><div class="row"><button data-a="back">رجوع</button><h2>${esc(s.name)}</h2></div></div><nav>`
-  +[['info','التفاصيل'],['news','التبليغات'],['note','الملاحظات'],['map','المخطط'],['files','الملفات']].map(([k,v])=>`<button class="${k==tab?'go':''}" data-a="tab" data-id="${k}">${v}</button>`).join('')+'</nav>';
+  +[['info','التفاصيل'],['news','التبليغات'],['note','الملاحظات'],['sum','التلخيص'],['files','الملفات']].map(([k,v])=>`<button class="${k==tab?'go':''}" data-a="tab" data-id="${k}">${v}</button>`).join('')+'</nav>';
   if(tab=='info')h+=[['name','اسم المادة'],['teacher','الأستاذ'],['days','أيام المحاضرة'],['time','وقت المحاضرة'],['room','القاعة'],['exam','موعد الامتحان'],['grade','الدرجات'],['book','المصدر أو الكتاب']].map(([k,v])=>`<label>${v}<input data-f="${k}" value="${esc(s[k])}"></label>`).join('')
     +'<div class="row">'+COL.map(c=>`<button class="dot" style="background:${c}" data-a="color" data-id="${c}" aria-label="لون المادة"></button>`).join('')+'</div><button data-a="del">حذف المادة</button>';
   if(tab=='news')h+='<label>تبليغ جديد<textarea id="txt" rows="3"></textarea></label><label>التاريخ<input type="date" id="date"></label><div class="row"><button class="go" data-a="post">إضافة التبليغ</button></div>'
@@ -120,16 +116,16 @@ function render(){
     +['#e02d3c','#2467e0'].map(c=>`<button class="dot" style="color:${c}" data-a="fg" data-id="${c}" aria-label="لون الخط">أ</button>`).join('')
     +`<button data-a="plain">مسح</button></div><div id="note" contenteditable dir="auto">${clean(s.note)}</div>`;
   if(tab=='files')h+=FILES+'<p id="si" style="color:var(--mute);font-size:13px"></p>';
-  if(tab=='map')h+=`<p style="margin:8px 0 2px;color:var(--mute);font-size:14px">لكل محاضرة مخطط خاص بها:</p><div id="mmc" class="row" style="flex-wrap:wrap"></div><div class="row"><input id="mml" placeholder="اسم المحاضرة" maxlength="40"><button class="go" data-a="mmladd">➕</button><button data-a="mmlren">✏️</button><button data-a="mmldel">🗑</button></div><div id="mmw"></div><p class="mut" style="margin:4px 0;color:var(--mute);font-size:13px">المس أي فرع لتحديده ثم أضف تحته.</p><div class="row"><input id="mmt" placeholder="نص الفرع" maxlength="40"></div><div class="row" style="flex-wrap:wrap"><button class="go" data-a="mmadd">➕ فرع</button><button data-a="mmren">✏️ تعديل</button><button data-a="mmdel">🗑 حذف</button><button data-a="mmplay">▶ إعادة الرسم</button><button class="go" data-a="mmsave">💾 حفظ المخطط</button><button data-a="mmgen">✨ توليد</button></div><div id="mmmsg" style="color:var(--mute);font-size:14px"></div><p style="color:var(--mute);font-size:13px">كل تعديل ينحفظ تلقائياً مع المحاضرة، وزر «حفظ المخطط» يخزّن صورة منه هنا داخل المحاضرة.</p><div id="mms"></div>`;
+  if(tab=='sum')h+=`<label>مصدر التلخيص<select id="ss"></select></label><label>طول الملخص<select id="sl"><option value="3">قصير (3 جمل)</option><option value="6" selected>متوسط (6 جمل)</option><option value="10">طويل (10 جمل)</option></select></label><div class="row"><button class="go" data-a="sumgo">📝 تلخيص</button><label style="margin:0;display:flex;gap:6px;align-items:center;color:var(--ink)"><input type="checkbox" id="sw" style="width:auto"> ترجمة فوق كل كلمة</label></div><div id="so" class="item sumbox" dir="auto" hidden></div><div class="row"><button id="ssv" data-a="sumsave" hidden>حفظ في الملاحظات</button></div>`;
   app.innerHTML=h;
   if(tab=='files')listFiles(s.id);
-  if(tab=='map'){msel='';mmChips(s);$('#mml').value=lec(s).name;drawMap(true);mmGal(s)}
+  if(tab=='sum')sumSources(s);
 }
 app.addEventListener('mousedown',e=>{if(e.target.closest('[data-a=hi],[data-a=fg],[data-a=plain]'))e.preventDefault()});
 app.addEventListener('click',e=>{
   const b=e.target.closest('[data-a]');if(!b)return;
   const a=b.dataset.a,v=b.dataset.id,s=S.find(x=>x.id==cur);
-  if(a[0]=='m'&&a[1]=='m')return mmAct(a,b,s);
+  if(a.startsWith('sum'))return sumAct(a,b,s);
   if(a=='add'){
     const name=$('#new').value.trim();if(!name||!canSave)return;
     const n={id:'s'+Date.now(),name,color:COL[S.length%5],news:[],note:''};S.push(n);save(n);cur=n.id;tab='info';
@@ -173,9 +169,9 @@ function idb(op,arg){
 const files=()=>idb('getAll');
 const fsz=b=>b>1048576?(b/1048576).toFixed(1)+' MB':Math.max(1,Math.round(b/1024))+' KB';
 async function listFiles(sid){
-  try{const l=(await files()).filter(f=>f.sid==sid&&!f.lec).sort((a,b)=>b.id.localeCompare(a.id)),el=$('#fl');if(!el)return;
+  try{const l=(await files()).filter(f=>f.sid==sid).sort((a,b)=>b.id.localeCompare(a.id)),el=$('#fl');if(!el)return;
     el.innerHTML=l.length?l.map(f=>`<div class="item" style="flex-wrap:wrap"><p>📄 ${esc(f.name)}\n<small>${fsz(f.blob.size)} · ${new Date(+f.id.slice(1)).toLocaleDateString('ar-IQ')}</small></p><button data-open="${f.id}">فتح</button><button data-dl="${f.id}">تنزيل</button><button data-rmf="${f.id}">✕</button></div>`).join(''):'<p style="color:var(--mute)">لا توجد ملفات محفوظة لهذه المادة بعد.</p>';
-    const all=(await files()).filter(f=>!f.lec),tot=all.reduce((a,f)=>a+f.blob.size,0),est=await navigator.storage?.estimate?.(),per=await navigator.storage?.persisted?.(),si=$('#si');
+    const all=(await files()),tot=all.reduce((a,f)=>a+f.blob.size,0),est=await navigator.storage?.estimate?.(),per=await navigator.storage?.persisted?.(),si=$('#si');
     if(si)si.textContent=`كل الملفات المحفوظة: ${all.length} (${fsz(tot)})`+(est?.quota?` من أصل ${fsz(est.quota)} متاح`:'')+(per?' · التخزين محمي من المسح التلقائي':'')}
   catch(e){say('تعذّر فتح مخزن الملفات')}
 }
@@ -213,227 +209,106 @@ async function openFile(id){
   }catch(e){msg='تعذّر عرض الملف. تأكد من الإنترنت ومن سلامة الملف.'}
   v.innerHTML=`<div class="row"><button id="x">رجوع</button><a id="dl" download="${esc(F.name)}">تنزيل الأصلي</a><button id="sv" class="go">حفظ الترجمة الكاملة</button></div>
   <div class="row"><select id="st"><option value="">قراءة</option><option>⭐</option><option>❗</option><option>✅</option><option>❓</option><option>📌</option><option value="t">كتابة مظللة</option></select><input type="color" id="hc" value="#ffe866" style="width:50px;padding:2px" aria-label="لون التظليل"><input type="text" id="mt" placeholder="نص الملاحظة"></div>
-  <div class="row"><button id="pv">السابق</button><span id="num"></span><button id="nx">التالي</button><label><input type="checkbox" id="au" style="width:auto"> ترجمة فوق الجمل</label></div>
-  <div id="pg" dir="auto"></div><div id="ar" class="item" dir="auto" hidden></div>
-  <div class="row"><select id="sc" style="width:auto"><option value="p">الصفحة الحالية</option><option value="a">الملف كله</option></select><button id="sm" class="go">📝 تلخيص</button></div>
-  <div id="ai" hidden><div id="ao" class="item" dir="auto"></div><div class="row"><button id="asv">حفظ في ملاحظات المادة</button><button id="ast">إيقاف</button></div></div>`;
+  <div class="row"><button id="pv">السابق</button><span id="num"></span><button id="nx">التالي</button><select id="au" style="width:auto"><option value="">بدون ترجمة</option><option value="s">ترجمة فوق الجمل</option><option value="w">ترجمة فوق كل كلمة</option></select></div>
+  <div id="pg" dir="auto"></div><div id="ar" class="item" dir="auto" hidden></div>`;
   $('#dl').href=URL.createObjectURL(F.blob);
   if(msg||F.text)$('#sv').remove();
   if(msg)$('#pg').innerHTML=`<div class="tx">${msg}</div>`;else show();
 }
-let ac,aiText='',aiTitle='';
-async function srcText(all){
-  let t='';
-  for(const i of all?pages.keys():[n]){
-    let s=pages[i];
-    if(pdf)s=(await(await pdf.getPage(i+1)).getTextContent()).items.map(x=>x.str+(x.hasEOL?'\n':' ')).join('');
-    t+=s+'\n';if(t.length>24000)break;
+/* ===== الترجمة فوق الكلمات (بدون ذكاء اصطناعي) ===== */
+const B={};
+`the=ال;of=من;and=و;or=أو;in=في;on=على;at=عند;to=إلى;for=لـ;with=مع;by=بواسطة;from=من;as=كـ;is=يكون;are=يكونون;was=كان;were=كانوا;be=يكون;been=كان;being=كونه;has=لديه;have=يملك;had=كان لديه;do=يفعل;does=يفعل;did=فعل;will=سوف;would=سوف;can=يستطيع;could=استطاع;may=قد;might=ربما;must=يجب;should=ينبغي;not=ليس;no=لا;yes=نعم;this=هذا;that=ذلك;these=هذه;those=تلك;it=هو;its=خاصته;he=هو;she=هي;they=هم;we=نحن;you=أنت;i=أنا;me=لي;him=له;her=لها;them=لهم;us=لنا;which=الذي;who=من;what=ماذا;when=عندما;where=أين;why=لماذا;how=كيف;if=إذا;then=ثم;than=من;but=لكن;so=لذلك;because=لأن;also=أيضاً;only=فقط;more=أكثر;most=الأكثر;less=أقل;many=كثير;much=كثير;some=بعض;any=أي;all=كل;each=كل;every=كل;other=آخر;another=آخر;such=مثل;same=نفس;different=مختلف;new=جديد;old=قديم;first=أول;second=ثاني;third=ثالث;last=أخير;one=واحد;two=اثنان;three=ثلاثة;four=أربعة;five=خمسة;six=ستة;seven=سبعة;eight=ثمانية;nine=تسعة;ten=عشرة;between=بين;among=بين;during=أثناء;before=قبل;after=بعد;above=فوق;below=تحت;under=تحت;over=فوق;into=داخل;through=عبر;about=حول;against=ضد;within=ضمن;without=بدون;up=أعلى;down=أسفل;out=خارج;very=جداً;too=أيضاً;both=كلاهما;here=هنا;there=هناك;now=الآن;always=دائماً;often=غالباً;sometimes=أحياناً;never=أبداً;again=مرة أخرى;still=ما زال;just=فقط;well=جيداً;good=جيد;bad=سيء;great=عظيم;large=كبير;big=كبير;small=صغير;high=عالي;low=منخفض;long=طويل;short=قصير;early=مبكر;late=متأخر;important=مهم;main=رئيسي;major=رئيسي;common=شائع;general=عام;special=خاص;possible=ممكن;necessary=ضروري;used=مستخدم;use=استخدام;using=باستخدام;make=يصنع;makes=يصنع;made=صُنع;take=يأخذ;get=يحصل;give=يعطي;find=يجد;found=وُجد;know=يعرف;known=معروف;think=يفكر;see=يرى;show=يُظهر;shown=مُبيَّن;shows=يُظهر;call=يسمّي;called=يُسمى;need=يحتاج;want=يريد;work=عمل;works=يعمل;help=مساعدة;include=يشمل;includes=يشمل;including=بما في ذلك;provide=يوفر;provides=يوفر;allow=يسمح;allows=يسمح;require=يتطلب;requires=يتطلب;become=يصبح;becomes=يصبح;follow=يتبع;following=التالي;result=نتيجة;results=نتائج;example=مثال;examples=أمثلة;system=نظام;systems=أنظمة;process=عملية;processes=عمليات;method=طريقة;methods=طرق;data=بيانات;information=معلومات;analysis=تحليل;study=دراسة;studies=دراسات;research=بحث;theory=نظرية;model=نموذج;function=وظيفة;value=قيمة;values=قيم;number=عدد;level=مستوى;type=نوع;types=أنواع;form=شكل;part=جزء;parts=أجزاء;group=مجموعة;set=مجموعة;case=حالة;cases=حالات;problem=مشكلة;solution=حل;effect=تأثير;effects=تأثيرات;cause=سبب;causes=يسبب;factor=عامل;factors=عوامل;development=تطور;control=تحكم;structure=بنية;energy=طاقة;power=قدرة;force=قوة;time=وقت;rate=معدل;temperature=درجة الحرارة;pressure=ضغط;water=ماء;air=هواء;body=جسم;cell=خلية;cells=خلايا;blood=دم;heart=قلب;human=إنسان;people=ناس;patient=مريض;patients=مرضى;disease=مرض;treatment=علاج;drug=دواء;health=صحة;medical=طبي;clinical=سريري;therapy=علاج;chapter=فصل;lecture=محاضرة;page=صفحة;figure=شكل;table=جدول;definition=تعريف;introduction=مقدمة;summary=ملخص;conclusion=خاتمة;objective=هدف;objectives=أهداف`.split(';').forEach(x=>{const i=x.indexOf('=');B[x.slice(0,i)]=x.slice(i+1)});
+let wc={};try{wc=JSON.parse(localStorage.getItem('wd')||'{}')}catch(e){}
+function wcSave(){try{const k=Object.keys(wc);if(k.length>8000)k.slice(0,1500).forEach(x=>delete wc[x]);localStorage.setItem('wd',JSON.stringify(wc))}catch(e){}}
+const normWord=w=>w.toLowerCase().replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu,'');
+const wget=w=>wc[w]||B[w]||(w.length>3&&B[w.replace(/(es|s)$/,'')])||'';
+const gUrl=(q,tl)=>'https://translate.googleapis.com/translate_a/single?client=gtx&dt=t&sl=auto&tl='+tl+'&q='+encodeURIComponent(q);
+async function gBatch(ws,tl){
+  try{const j=await(await fetch(gUrl(ws.join('\n'),tl))).json();
+    for(const g of j[0]||[]){const o=normWord(g[1]||''),t=(g[0]||'').trim();if(o&&t&&ws.includes(o))wc[o]=t}
+  }catch(e){if(!ws.some(w=>wc[w]))throw e}
+  const miss=ws.filter(w=>!wc[w]);
+  await pool(miss,async w=>{try{const j=await(await fetch(gUrl(w,tl))).json(),t=(j[0]||[]).map(g=>g[0]).join('').trim();if(t)wc[w]=t}catch(e){}},()=>true,4);
+}
+async function wtr(ws,ok,on){
+  const ar=ws.filter(w=>/[؀-ۿ]/.test(w)),en=ws.filter(w=>!/[؀-ۿ]/.test(w)),jobs=[];
+  for(let i=0;i<en.length;i+=25)jobs.push(['ar',en.slice(i,i+25)]);
+  for(let i=0;i<ar.length;i+=25)jobs.push(['en',ar.slice(i,i+25)]);
+  let fail=0;
+  await pool(jobs,async([tl,l])=>{try{await gBatch(l,tl);on?.()}catch(e){fail++}},ok,4);
+  wcSave();if(jobs.length&&fail==jobs.length)throw 0;
+}
+async function fillWords(root,ok){
+  const els=[...root.querySelectorAll('[data-w]')],ws=[...new Set(els.map(e=>e.dataset.w))];
+  const put=()=>{if(ok())els.forEach(e=>{e.textContent=wget(e.dataset.w)})};
+  put();
+  const need=ws.filter(w=>!wget(w));
+  if(!need.length)return;
+  try{await wtr(need,ok,put)}catch(e){say('تعذّرت ترجمة بقية الكلمات، تأكد من الإنترنت')}
+  put();
+}
+const rubyHtml=t=>t.split(/(\s+)/).map(k=>{const w=normWord(k);return /\p{L}{2}/u.test(w)?`<ruby>${esc(k)}<rt data-w="${esc(w)}"></rt></ruby>`:esc(k)}).join('');
+/* ===== التلخيص المدمج (بدون ذكاء اصطناعي) ===== */
+const STOP=new Set(('the of and to in is are was were be been that this it for on with as by at from or which not but have has had they their its can will would also such these those than then there when where what who how into more most other some any all each both if may might one two using used use '+'في من على إلى عن أن إن هذا هذه ذلك التي الذي كان كانت هو هي ما لا لم لن قد كل أو ثم هناك بعد قبل مع عند بين حتى إذا كما أي التي الذين هذان تلك كانوا يكون').split(' '));
+function summarize(text,k){
+  const sents=[...new Set(text.replace(/\s+/g,' ').split(/(?<=[.!?؟…])\s+/).map(x=>x.trim()).filter(x=>x.length>=30&&x.length<=450))];
+  if(sents.length<=k)return sents;
+  const toks=x=>(x.toLowerCase().match(/[\p{L}\p{N}]+/gu)||[]).filter(w=>w.length>2&&!STOP.has(w)),f={};
+  sents.forEach(x=>toks(x).forEach(w=>f[w]=(f[w]||0)+1));
+  const sc=sents.map((x,i)=>{const t=toks(x);if(t.length<4)return [-1,i];let v=t.reduce((a,w)=>a+(f[w]>1?f[w]:.3),0)/Math.sqrt(t.length);if(i<3)v*=1.15;return [v,i]});
+  return sc.sort((a,b)=>b[0]-a[0]).slice(0,k).sort((a,b)=>a[1]-b[1]).map(([,i])=>sents[i]);
+}
+const paras=t=>t.split('\n').map(p=>p.trim()).filter(Boolean).map(p=>/[.!?؟…]$/.test(p)?p:p+'.').join(' ');
+async function fileText(f){
+  if(f.text)return paras(f.text);
+  const ext=f.name.split('.').pop().toLowerCase();
+  if(ext=='pdf'){
+    pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+    const d=await pdfjsLib.getDocument({data:await f.blob.arrayBuffer(),isEvalSupported:false}).promise;let t='';
+    for(let i=1;i<=Math.min(d.numPages,150)&&t.length<200000;i++)t+=(await(await d.getPage(i)).getTextContent()).items.map(x=>x.str+(x.hasEOL?'\n':' ')).join('')+' ';
+    return t;
   }
-  return t.slice(0,24000);
+  const z=await JSZip.loadAsync(f.blob);
+  if(ext=='docx')return paras(xml(await z.file('word/document.xml').async('string')));
+  if(ext=='pptx'){const num=x=>+x.match(/\d+/)[0];
+    return (await Promise.all(Object.keys(z.files).filter(k=>/^ppt\/slides\/slide\d+\.xml$/.test(k)).sort((a,b)=>num(a)-num(b)).map(async k=>paras(xml(await z.file(k).async('string')))))).join(' ')}
+  return '';
 }
-async function ai(kind){
-  const out=$('#ao'),btns=[$('#sm')];$('#ai').hidden=false;out.textContent='جاري التحضير…';
-  const key=localStorage.getItem('gkey')||'';
-  if(!key)return keyBox(out);
-  const text=await srcText($('#sc').value=='a');
-  if(!/\p{L}{3}/u.test(text))return out.textContent='لا يوجد نص بهذا الجزء (قد يكون صورة).';
-  const fmt='اكتب بالعربية الواضحة وأبقِ المصطلحات العلمية بالإنكليزية بين قوسين. لا تستخدم رموز ماركداون مثل ** أو #. اعتمد على النص فقط ولا تضف معلومات من خارجه.';
-  const prompt='أنت مدرّس. لخّص النص الدراسي التالي للطالب: ابدأ بفقرة قصيرة فيها الفكرة العامة، ثم نقاط مرتبة بأهم المفاهيم والتعريفات والأرقام، واستخدم "•" للنقاط. '
-    +fmt+'\n\nالنص:\n'+text;
-  ac?.abort();ac=new AbortController();btns.forEach(b=>b.disabled=true);
-  try{
-    out.textContent='جاري الكتابة…';
-    const r={text:await gem(prompt,ac.signal)};
-    out.textContent=aiText=r.text;aiTitle='📝 ملخص';
-  }catch(e){
-    if(e?.name=='AbortError')out.textContent='تم الإيقاف';
-    else if(e?.code=='bad_key'){localStorage.removeItem('gkey');keyBox(out,'المفتاح غير صحيح، أدخله من جديد.')}
-    else out.textContent=e?.code=='rate_limited'?'كثرت الطلبات، انتظر قليلاً وحاول مرة ثانية.':'تعذّر التنفيذ، حاول مرة ثانية.';
+async function sumSources(s){
+  const el=$('#ss');if(!el)return;
+  try{const l=(await files()).filter(f=>f.sid==s.id&&(f.text||/\.(pdf|docx|pptx)$/i.test(f.name))).sort((a,b)=>b.id.localeCompare(a.id));
+    el.innerHTML='<option value="note">ملاحظات المادة</option>'+l.map(f=>`<option value="${esc(f.id)}">📄 ${esc(f.name)}</option>`).join('')}catch(e){}
+}
+let sumRes=[],sumTitle='';
+function sumShow(){
+  const out=$('#so');if(!out)return;
+  const w=$('#sw')?.checked;
+  out.innerHTML=sumRes.map(x=>`<p dir="auto" class="${w?'rb':''}">• ${w?rubyHtml(x):esc(x)}</p>`).join('');
+  if(w)fillWords(out,()=>out.isConnected);
+}
+app.addEventListener('change',e=>{if(e.target.id=='sw')sumShow()});
+async function sumAct(a,b,s){
+  const out=$('#so');
+  if(a=='sumsave'){
+    if(!sumRes.length)return;
+    s.note=(s.note||'')+`<div><br><span style="background-color:#ffe866;color:#111">${esc('📝 ملخص - '+sumTitle)}</span><br>${esc(sumRes.map(x=>'• '+x).join('\n')).replace(/\n/g,'<br>')}</div>`;
+    save(s);b.textContent='تم الحفظ في الملاحظات ✓';return;
   }
-  btns.forEach(b=>b.disabled=false);
-}
-async function gem(prompt,signal,json){
-  const key=localStorage.getItem('gkey')||'';
-  const body={contents:[{parts:[{text:prompt}]}]};if(json)body.generationConfig={responseMimeType:'application/json'};
-  const res=await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent',{method:'POST',signal,headers:{'Content-Type':'application/json','x-goog-api-key':key},body:JSON.stringify(body)});
-  const j=await res.json().catch(()=>({}));
-  if(!res.ok){const m=j.error?.message||'';throw {code:res.status==429?'rate_limited':(res.status==400||res.status==403)&&/key/i.test(m)?'bad_key':'err'}}
-  const t=(j.candidates?.[0]?.content?.parts||[]).map(p=>p.text||'').join('').trim();
-  if(!t)throw {code:'err'};return t;
-}
-document.addEventListener('click',e=>{
-  if(e.target.id!='gks')return;
-  const k=$('#gk').value.trim();if(!k)return;localStorage.setItem('gkey',k);
-  e.target.closest('#ao,#mmmsg').textContent='تم حفظ المفتاح، أعد الضغط على الزر.';
-});
-/* المخطط الذهني */
-let msel='';
-let mlec='';
-function lec(s){
-  if(!s.maps)s.maps=[{id:'l'+Date.now(),name:'محاضرة 1',map:s.map||{t:'محاضرة 1',c:[]}}];
-  delete s.map;
-  return s.maps.find(x=>x.id==mlec)||(mlec=s.maps[0].id,s.maps[0]);
-}
-const mmGet=(s,p)=>{const m=lec(s).map;return p===''?m:p.split('-').reduce((n,i)=>n.c[i],m)};
-function mmChips(s){
-  const el=$('#mmc');if(!el)return;lec(s);
-  el.innerHTML=s.maps.map(l=>`<button class="${l.id==mlec?'go':''}" data-a="mmlsel" data-id="${esc(l.id)}">${esc(l.name)}</button>`).join('');
-}
-const leaves=n=>n.c?.length?n.c.reduce((a,x)=>a+leaves(x),0):1;
-function mmLay(n,path,d,a0,a1,top,out,par){
-  const a=(a0+a1)/2,r=d*118,o={n,path,d,top,par,x:Math.round(r*Math.cos(a)),y:Math.round(r*Math.sin(a))};out.push(o);
-  let p=a0;const L=leaves(n);
-  (n.c||[]).forEach((c,i)=>{const sp=(a1-a0)*leaves(c)/L;mmLay(c,path===''?''+i:path+'-'+i,d+1,p,p+sp,d==0?i:top,out,o);p+=sp});
-}
-function drawMap(all,fresh){
-  const s=S.find(x=>x.id==cur),w=$('#mmw');if(!s||!w)return;
-  const L=[];mmLay(lec(s).map,'',0,-Math.PI/2,Math.PI*1.5,0,L,null);
-  const box=o=>{const t=o.n.t.length>22?o.n.t.slice(0,21)+'…':o.n.t;o.t=t;o.w=Math.max(54,t.length*8.5+22)*(o.d==0?1.15:1);o.h=o.d==0?40:30};
-  L.forEach(box);
-  let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;
-  L.forEach(o=>{x0=Math.min(x0,o.x-o.w/2);x1=Math.max(x1,o.x+o.w/2);y0=Math.min(y0,o.y-o.h/2);y1=Math.max(y1,o.y+o.h/2)});
-  x0-=16;x1+=16;y0-=16;y1+=16;
-  const colr=o=>o.d==0?s.color:COL[o.top%COL.length];
-  const an=(o)=>all||o.path===fresh;
-  const dl=o=>an(o)?`style="animation-delay:${all?o.d*.45:0}s"`:'';
-  let e='',g='';
-  L.forEach(o=>{if(!o.par)return;const p=o.par,mx=(p.x+o.x)/2;
-    e+=`<path pathLength="1" class="mm-ed${an(o)?' an':''}" ${dl(o)} style="stroke:${colr(o)}" d="M${p.x} ${p.y}C${mx} ${p.y} ${mx} ${o.y} ${o.x} ${o.y}"/>`});
-  L.forEach(o=>{
-    const c=colr(o),filled=o.d<2,sel=o.path===msel;
-    g+=`<g transform="translate(${o.x} ${o.y})" data-p="${o.path}" style="cursor:pointer">`
-      +(o.d==0?`<rect class="mm-pulse" x="${-o.w/2-5}" y="${-o.h/2-5}" width="${o.w+10}" height="${o.h+10}" rx="${o.h/2+5}" fill="${c}" opacity=".18"/>`:'')
-      +`<g class="mm-nd${an(o)?' an':''}" ${dl(o)}><rect x="${-o.w/2}" y="${-o.h/2}" width="${o.w}" height="${o.h}" rx="${o.h/2}" style="fill:${filled?c:'var(--card)'};stroke:${sel?'var(--ink)':c};stroke-width:${sel?3.5:2}" ${sel?'stroke-dasharray="6 3"':''}/>`
-      +`<text text-anchor="middle" dominant-baseline="central" font-size="${o.d==0?16:13}" font-weight="${o.d<2?700:400}" style="fill:${filled?'#fff':'var(--ink)'}">${esc(o.t)}</text></g></g>`});
-  const W=Math.max(x1-x0,300);
-  w.innerHTML=`<svg width="${W}" height="${y1-y0}" viewBox="${x0-(W-(x1-x0))/2} ${y0} ${W} ${y1-y0}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="مخطط ذهني">${e}${g}</svg>`;
-  if(all)w.scrollLeft=-(x0-(W-(x1-x0))/2)-w.clientWidth/2;
-}
-document.addEventListener('click',e=>{
-  const g=e.target.closest('#mmw [data-p]');if(!g)return;
-  const s=S.find(x=>x.id==cur);if(!s)return;
-  msel=g.dataset.p;const n=mmGet(s,msel);$('#mmt').value=n.t;$('#mmmsg').textContent='';drawMap(false);
-});
-const norm=(x,d)=>({t:String(x?.t||'').trim().slice(0,40),c:d<3?(Array.isArray(x?.c)?x.c.slice(0,8).map(y=>norm(y,d+1)).filter(y=>y.t):[]):[]});
-async function mmBlob(s){
-  const old=msel,name='مخطط - '+lec(s).name.replace(/[^\p{L}\p{N} ._-]/gu,'').trim();
-  msel='x';drawMap(false);msel=old;
-  const el=$('#mmw svg');if(!el)throw 0;
-  const cs=getComputedStyle(document.documentElement),card=cs.getPropertyValue('--card').trim()||'#fff',ink=cs.getPropertyValue('--ink').trim()||'#111';
-  const W=+el.getAttribute('width'),H=+el.getAttribute('height'),k=2;
-  const x=new XMLSerializer().serializeToString(el)
-    .replace(/var\(--card\)/g,card).replace(/var\(--ink\)/g,ink)
-    .replace(/class="mm-ed[^"]*"/g,'fill="none" stroke-width="2.5" stroke-linecap="round"')
-    .replace(/<text /g,'<text font-family="Tajawal,Arial,sans-serif" ')
-    .replace(/(<svg[^>]*>)/,`$1<rect x="-9999" y="-9999" width="29999" height="29999" fill="${card}"/>`);
-  drawMap(false);
-  const img=new Image();img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(x);
-  await img.decode();
-  const c=document.createElement('canvas');c.width=W*k;c.height=H*k;
-  const g=c.getContext('2d');g.fillStyle=card;g.fillRect(0,0,c.width,c.height);g.drawImage(img,0,0,c.width,c.height);
-  const blob=await new Promise((ok,no)=>c.toBlob(r=>r?ok(r):no(),'image/png'));
-  return {blob,name:name+'.png'};
-}
-async function mmPng(s,b){
-  const msg=$('#mmmsg');b.disabled=true;msg.textContent='جاري حفظ المخطط…';
+  const src=$('#ss').value,k=+$('#sl').value;
+  out.hidden=false;out.textContent='جاري التلخيص…';$('#ssv').hidden=true;b.disabled=true;
   try{
-    const {blob,name}=await mmBlob(s);
-    await idb('put',{id:'f'+Date.now(),sid:s.id,lec:lec(s).id,name,blob,marks:[]});
-    msg.textContent='تم حفظ المخطط داخل هذه المحاضرة ✓';await mmGal(s);
-  }catch(e){msg.textContent='تعذّر حفظ المخطط، ربما المساحة ممتلئة.'}
+    let text;
+    if(src=='note'){sumTitle='ملاحظات '+s.name;text=paras(new DOMParser().parseFromString((s.note||'').replace(/<br\s*\/?>|<\/div>/g,'\n'),'text/html').body.textContent)}
+    else{const f=await idb('get',src);sumTitle=f.name;text=await fileText(f)}
+    sumRes=summarize(text,k);
+    if(!sumRes.length)out.textContent='النص قصير أو لا يوجد نص كافٍ للتلخيص (قد يكون الملف صورة).';
+    else{sumShow();$('#ssv').hidden=false;$('#ssv').textContent='حفظ في الملاحظات'}
+  }catch(e){out.textContent='تعذّر قراءة المصدر، تأكد من الإنترنت ومن سلامة الملف.'}
   b.disabled=false;
-}
-let gurls=[];
-async function mmGal(s){
-  const el=$('#mms');if(!el)return;
-  gurls.forEach(URL.revokeObjectURL);gurls=[];
-  try{
-    const l=(await files()).filter(f=>f.sid==s.id&&f.lec==lec(s).id).sort((a,b)=>b.id.localeCompare(a.id));
-    el.innerHTML=l.length?'<p style="margin:14px 0 2px;color:var(--mute);font-size:14px">المخططات المحفوظة لهذه المحاضرة:</p>'+l.map(f=>{const u=URL.createObjectURL(f.blob);gurls.push(u);
-      return `<div class="item" style="flex-direction:column"><img src="${u}" alt="${esc(f.name)}" style="width:100%;border-radius:8px;border:1px solid var(--line)"><div class="row" style="margin:0"><small style="flex:1;color:var(--mute)">${new Date(+f.id.slice(1)).toLocaleString('ar-IQ')}</small><button data-a="mmsdl" data-id="${f.id}">تنزيل</button><button data-a="mmsrm" data-id="${f.id}">✕</button></div></div>`}).join(''):'';
-  }catch(e){el.textContent=''}
-}
-async function mmSnap(a,b,s){
-  const id=b.dataset.id;
-  if(a=='mmsrm'){
-    if(b.textContent=='✕'){b.textContent='تأكيد الحذف';setTimeout(()=>{if(b.isConnected)b.textContent='✕'},3000);return}
-    await idb('delete',id);return mmGal(s);
-  }
-  const f=await idb('get',id),file=new File([f.blob],f.name,{type:'image/png'});
-  if(navigator.canShare?.({files:[file]})){try{await navigator.share({files:[file],title:f.name})}catch(e){}return}
-  const u=URL.createObjectURL(f.blob),x=document.createElement('a');x.href=u;x.download=f.name;document.body.append(x);x.click();x.remove();setTimeout(()=>URL.revokeObjectURL(u),9e3);
-}
-async function mmAct(a,b,s){
-  const msg=$('#mmmsg'),inp=$('#mmt'),t=inp.value.trim();
-  if(a[2]=='l'){
-    const li=$('#mml'),nm=li.value.trim();
-    if(a=='mmlsel'){mlec=b.dataset.id;msel='';inp.value='';msg.textContent='';mmChips(s);li.value=lec(s).name;mmGal(s);return drawMap(true)}
-    if(a=='mmladd'){
-      if(!nm)return msg.textContent='اكتب اسم المحاضرة الجديدة أولاً.';
-      const l={id:'l'+Date.now(),name:nm,map:{t:nm,c:[]}};s.maps.push(l);mlec=l.id;msel='';inp.value='';msg.textContent='';save(s);mmChips(s);mmGal(s);return drawMap(true);
-    }
-    if(a=='mmlren'){
-      if(!nm)return msg.textContent='اكتب الاسم الجديد للمحاضرة.';
-      const l=lec(s);if(l.map.t==l.name)l.map.t=nm;l.name=nm;save(s);mmChips(s);return drawMap(false);
-    }
-    if(a=='mmldel'){
-      if(s.maps.length<2)return msg.textContent='لا يمكن حذف آخر محاضرة.';
-      if(b.textContent!='تأكيد؟'){b.textContent='تأكيد؟';setTimeout(()=>{if(b.isConnected)b.textContent='🗑'},3000);return}
-      const dead=mlec;files().then(l=>l.filter(f=>f.sid==s.id&&f.lec==dead).forEach(f=>idb('delete',f.id))).catch(()=>{});
-      s.maps=s.maps.filter(x=>x.id!=mlec);mlec=s.maps[0].id;msel='';save(s);b.textContent='🗑';mmChips(s);li.value=lec(s).name;mmGal(s);return drawMap(true);
-    }
-    return;
-  }
-  const n=mmGet(s,msel);
-  if(a=='mmplay')return drawMap(true);
-  if(a=='mmsave')return mmPng(s,b);
-  if(a=='mmsdl'||a=='mmsrm')return mmSnap(a,b,s);
-  if(a=='mmadd'){
-    if(!t)return msg.textContent='اكتب نص الفرع أولاً.';
-    (n.c??=[]).push({t,c:[]});inp.value='';msg.textContent='';save(s);
-    return drawMap(false,(msel===''?'':msel+'-')+(n.c.length-1));
-  }
-  if(a=='mmren'){
-    if(!t)return msg.textContent='اكتب النص الجديد أولاً.';
-    n.t=t;save(s);return drawMap(false);
-  }
-  if(a=='mmdel'){
-    if(msel==='')return msg.textContent='لا يمكن حذف المركز.';
-    if(b.textContent!='تأكيد؟'){b.textContent='تأكيد؟';setTimeout(()=>{if(b.isConnected)b.textContent='🗑 حذف'},3000);return}
-    const ps=msel.split('-'),i=+ps.pop(),pp=ps.join('-');
-    mmGet(s,pp).c.splice(i,1);msel=pp;inp.value='';b.textContent='🗑 حذف';save(s);return drawMap(false);
-  }
-  if(a=='mmgen'){
-    if(!localStorage.getItem('gkey'))return keyBox(msg);
-    const notes=new DOMParser().parseFromString((s.note||'').replace(/<br>/g,'\n'),'text/html').body.textContent.trim().slice(0,12000);
-    const topic=t||n.t;
-    if(!notes&&!t)return msg.textContent='اكتب موضوعاً بالخانة أو دوّن ملاحظات للمادة أولاً.';
-    b.disabled=true;msg.textContent='جاري توليد الفروع…';
-    const prompt=`أنت مدرّس. ضع مخططاً ذهنياً للفرع "${topic}" من محاضرة "${lec(s).name}" في مادة "${s.name}". `+(notes?'اعتمد على ملاحظات الطالب التالية فقط:\n'+notes+'\n\n':'')
-      +'أعد JSON فقط بهذا الشكل: {"c":[{"t":"عنوان","c":[{"t":"عنوان فرعي","c":[]}]}]}. من 4 إلى 6 فروع رئيسية، لكل منها حتى 4 فروع فرعية. كل عنوان كلمتان إلى أربع كلمات، بالعربية مع المصطلحات العلمية بالإنكليزية.';
-    try{
-      const r=JSON.parse(await gem(prompt,undefined,true)),kids=norm({t:'x',c:r.c},0).c;
-      if(!kids.length)throw {code:'err'};
-      (n.c??=[]).push(...kids);save(s);msg.textContent='تمت إضافة '+kids.length+' فروع.';drawMap(true);
-    }catch(e){
-      if(e?.code=='bad_key'){localStorage.removeItem('gkey');keyBox(msg,'المفتاح غير صحيح، أدخله من جديد.')}
-      else msg.textContent=e?.code=='rate_limited'?'كثرت الطلبات، انتظر قليلاً.':'تعذّر التوليد، حاول مرة ثانية.';
-    }
-    b.disabled=false;
-  }
-}
-function keyBox(out,m=''){
-  out.innerHTML=`<div style="width:100%">${esc(m)||'للتلخيص والمخطط تحتاج مفتاح Google Gemini المجاني (مرة وحدة): افتح aistudio.google.com/apikey، سجّل بحساب Google، اضغط Create API key، وانسخه هنا.'}<input id="gk" type="password" dir="ltr" placeholder="AIza..." style="margin-top:8px"><button id="gks" class="go" style="margin-top:8px">حفظ المفتاح</button></div>`;
-}
-function aiSave(b){
-  const s=S.find(x=>x.id==F?.sid);
-  if(!s||!aiText)return;
-  s.note=(s.note||'')+`<div><br><span style="background-color:#ffe866;color:#111">${esc(aiTitle+' - '+F.name)}</span><br>${esc(aiText).replace(/\n/g,'<br>')}</div>`;
-  save(s);b.textContent='تم الحفظ في الملاحظات ✓';
 }
 let job=0;
 async function show(){
-  const my=++job,el=document.createElement('div'),on=$('#au').checked,rows=[];
+  const my=++job,el=document.createElement('div'),mo=$('#au').value,on=mo=='s',wm=mo=='w',rows=[];
   $('#ar').hidden=true;
   if(pdf){const p=await pdf.getPage(n+1),vp=p.getViewport({scale:2}),c=document.createElement('canvas');c.width=vp.width;c.height=vp.height;
     await p.render({canvasContext:c.getContext('2d'),viewport:vp}).promise;el.append(c);
@@ -443,13 +318,21 @@ async function show(){
         else lines.push({str:i.str,x,y,h,r:x+w})}
       for(const l of lines){const o=document.createElement('div');o.className='ov';
         o.style.cssText=`left:${l.x/vp.width*100}%;bottom:${100-(l.y-l.h*.85)/vp.height*100}%;max-width:${100-l.x/vp.width*100}%;font-size:${Math.max(l.h/vp.width*65,1.8)}cqw`;
-        el.append(o);rows.push([l.str,o])}}}
-  else{el.className='tx';
+        el.append(o);rows.push([l.str,o])}}
+    if(wm)for(const i of (await p.getTextContent()).items){if(!i.str.trim())continue;
+      const t=pdfjsLib.Util.transform(vp.transform,i.transform),h=Math.hypot(t[2],t[3]),wi=i.width*2,len=i.str.length;
+      for(const m of i.str.matchAll(/\S+/g)){const w=normWord(m[0]);if(!/\p{L}{2}/u.test(w))continue;
+        const wx=t[4]+wi*(i.dir=='rtl'?1-(m.index+m[0].length)/len:m.index/len),o=document.createElement('div');
+        o.className='ov wv';o.dataset.w=w;
+        o.style.cssText=`left:${wx/vp.width*100}%;bottom:${100-(t[5]-h*.85)/vp.height*100}%;font-size:${Math.max(h/vp.width*38,1.4)}cqw`;el.append(o)}}}
+  else{el.className='tx'+(wm?' rb':'');
     if(on)for(const line of pages[n].split(/\n|(?<=[.!?؟])\s+/)){if(!line.trim())continue;const o=document.createElement('div'),q=document.createElement('div');o.className='tr';q.textContent=line;q.dir='auto';el.append(o,q);rows.push([line,o])}
+    else if(wm)el.innerHTML=rubyHtml(pages[n]);
     else el.textContent=pages[n]}
   if(my!=job)return;
   $('#pg').replaceChildren(el);$('#num').textContent=(n+1)+' / '+pages.length;marks();
   if(on)translate(rows,my);
+  if(wm)fillWords(el,()=>my==job);
 }
 function marks(){
   $('#pg').querySelectorAll('.mk').forEach(x=>x.remove());
@@ -509,10 +392,7 @@ async function translate(rows,my){
 const keep=()=>idb('put',F).catch(()=>say('لم يتم حفظ الملصق'));
 v.addEventListener('click',e=>{
   const t=e.target;
-  if(t.id=='x'){v.hidden=true;job++;ac?.abort();return}
-  if(t.id=='sm')return ai('s');
-  if(t.id=='ast')return ac?.abort();
-  if(t.id=='asv')return aiSave(t);
+  if(t.id=='x'){v.hidden=true;job++;return}
   if(t.id=='sv')return saveAll(t);
   if(t.id=='pv'&&n>0){n--;return show()}
   if(t.id=='nx'&&n<pages.length-1){n++;return show()}

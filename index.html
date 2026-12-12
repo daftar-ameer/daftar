@@ -24,7 +24,7 @@ label{display:block;margin-top:10px;color:var(--mute);font-size:14px}
 .book small,#status{color:var(--mute);font-size:13px}
 .head{border-bottom:6px solid var(--c);margin-bottom:8px}
 nav{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}
-nav button{padding:8px 2px}
+nav button{padding:8px 2px;font-size:14px}
 #note{min-height:240px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px;white-space:pre-wrap;overflow-wrap:anywhere}
 #note span[style*=background]{color:#111}
 .dot{width:34px;height:34px;border-radius:50%;padding:0;flex:none}
@@ -41,6 +41,30 @@ nav button{padding:8px 2px}
 .tr{color:#1d4ed8;font-size:13px;background:#fff3a8;margin-top:8px}
 .ow{position:absolute;transform:translateX(-50%);background:#fff3a8ee;color:#0b2a8a;line-height:1.1;white-space:nowrap;padding:0 2px;pointer-events:none}.ow:empty{display:none}
 .tx.w{line-height:2.8}.tx ruby{ruby-position:over}.tx rt{color:#1d4ed8;background:#fff3a8;font-size:.55em;line-height:1.2}
+/* واجهة البداية */
+.hero{position:relative;overflow:hidden;text-align:center;padding:26px 14px 16px;margin-bottom:12px;border-radius:24px;color:#fff;background:linear-gradient(135deg,#3d3bb3,#7b3fc4 55%,#e0567a);background-size:200% 200%;animation:flow 9s ease-in-out infinite;box-shadow:0 10px 28px #3d3bb344}
+.hero .app{margin:0;font-size:14px;opacity:.9;animation:drop .6s both}
+.wel{font-size:31px;line-height:1.55;margin:6px 0;color:#fff;position:relative}
+.wel span{display:inline-block;animation:rise .7s cubic-bezier(.2,.9,.3,1.35) backwards;animation-delay:calc(var(--w)*.16s + .15s)}
+.hero .sub{margin:4px 0 0;font-size:15px;opacity:.95;animation:drop .7s .8s backwards}
+.fl span{position:absolute;font-size:26px;opacity:.55;animation:float 5s ease-in-out infinite}
+.fl span:nth-child(1){top:10px;right:8%}.fl span:nth-child(2){top:58px;left:6%;animation-delay:-1s}.fl span:nth-child(3){top:12px;left:30%;animation-delay:-2s;font-size:22px}
+.fl span:nth-child(4){bottom:70px;right:5%;animation-delay:-3s;font-size:20px}.fl span:nth-child(5){bottom:78px;left:10%;animation-delay:-1.5s;font-size:22px}.fl span:nth-child(6){top:8px;right:34%;animation-delay:-2.5s;font-size:20px}
+.addbox{position:relative;display:flex;gap:8px;margin-top:16px;padding:8px;border-radius:18px;background:#ffffff2e;backdrop-filter:blur(4px);animation:drop .7s 1s backwards}
+.addbox input{background:#fff;color:#1d2147;border:0;border-radius:12px}.addbox input::placeholder{color:#7a7fa3}
+.hero .app,.hero .sub{position:relative}.fl{pointer-events:none}
+.addb{white-space:nowrap;background:#fff;color:#3d3bb3;border:0;border-radius:12px;animation:pulse 2.4s 2s ease-in-out infinite}
+.addb:active,.book:active{transform:scale(.96)}
+.book{animation:pop .5s cubic-bezier(.2,.9,.3,1.2) backwards;animation-delay:calc(var(--i,0)*80ms + .5s);transition:transform .15s,box-shadow .15s}
+.book:hover{transform:translateY(-2px);box-shadow:0 6px 16px #0002}
+.hint{text-align:center;color:var(--mute);animation:pop .6s 1.2s backwards}
+@keyframes rise{from{opacity:0;transform:translateY(22px) scale(.8) rotate(-3deg)}}
+@keyframes drop{from{opacity:0;transform:translateY(-10px)}}
+@keyframes pop{from{opacity:0;transform:translateY(16px) scale(.96)}}
+@keyframes float{0%,100%{transform:translateY(0) rotate(-8deg)}50%{transform:translateY(-14px) rotate(8deg)}}
+@keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.07)}}
+@keyframes flow{0%,100%{background-position:0 50%}50%{background-position:100% 50%}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 #ar[hidden],#sumbox[hidden]{display:none}
 #sumbox{display:block;margin:8px 0}#sumbox p{margin:6px 0;white-space:normal}#sumbox .tr{padding:4px 8px;border-radius:6px;margin:2px 0 8px}
 </style>
@@ -97,12 +121,15 @@ function clean(h){
 function render(){
   const s=S.find(x=>x.id==cur);
   if(!s){
-    app.innerHTML='<h1>📚 دفتر المواد</h1><div class="row"><input id="new" placeholder="اسم المادة الجديدة"><button class="go" data-a="add">إضافة</button></div>'
-    +(S.length?S.map(x=>`<button class="book" style="--c:${esc(x.color)}" data-a="open" data-id="${esc(x.id)}"><b>${esc(x.name)}</b><small>🗓 ${esc(x.days||'الأيام غير محددة')} 🕘 ${esc(x.time||'الوقت غير محدد')}</small><small style="display:block">${esc(x.teacher||'بدون اسم أستاذ')}، تبليغات غير منجزة: ${x.news.filter(n=>!n.done).length}</small></button>`).join(''):'<p>اكتب اسم أول مادة واضغط «إضافة».</p>');
+    app.innerHTML='<section class="hero"><div class="fl" aria-hidden="true"><span>📚</span><span>✏️</span><span>🎓</span><span>⭐</span><span>📝</span><span>💡</span></div>'
+    +'<p class="app">📚 دفتر المواد</p><h1 class="wel">'+['خلينا نبدأ','معاً','بترتيب','المواد'].map((w,i)=>`<span style="--w:${i}">${w}</span>`).join(' ')+'</h1>'
+    +`<p class="sub">${S.length?'عندك '+S.length+' من المواد، كمّل وخلّيها مرتبة':'أضف أول مادة وابدأ رحلتك'}</p>`
+    +'<div class="addbox"><input id="new" placeholder="اكتب اسم المادة…" autocomplete="off" enterkeyhint="done"><button class="addb" data-a="add">＋ إضافة</button></div></section>'
+    +(S.length?S.map((x,i)=>`<button class="book" style="--c:${esc(x.color)};--i:${i}" data-a="open" data-id="${esc(x.id)}"><b>${esc(x.name)}</b><small>🗓 ${esc(x.days||'الأيام غير محددة')} 🕘 ${esc(x.time||'الوقت غير محدد')}</small><small style="display:block">${esc(x.teacher||'بدون اسم أستاذ')}، تبليغات غير منجزة: ${x.news.filter(n=>!n.done).length}</small></button>`).join(''):'<p class="hint">مادتك الأولى تنتظرك ✨ اكتب اسمها فوق واضغط «إضافة».</p>');
     return;
   }
   let h=`<div class="head" style="--c:${esc(s.color)}"><div class="row"><button data-a="back">رجوع</button><h2>${esc(s.name)}</h2></div></div><nav>`
-  +[['info','التفاصيل'],['news','التبليغات'],['note','الملاحظات'],['files','الملفات']].map(([k,v])=>`<button class="${k==tab?'go':''}" data-a="tab" data-id="${k}">${v}</button>`).join('')+'</nav>';
+  +[['info','التفاصيل'],['news','التبليغات'],['note','الملاحظات'],['files','ملف + ملخص']].map(([k,v])=>`<button class="${k==tab?'go':''}" data-a="tab" data-id="${k}">${v}</button>`).join('')+'</nav>';
   if(tab=='info')h+=[['name','اسم المادة'],['teacher','الأستاذ'],['days','أيام المحاضرة'],['time','وقت المحاضرة'],['room','القاعة'],['exam','موعد الامتحان'],['grade','الدرجات'],['book','المصدر أو الكتاب']].map(([k,v])=>`<label>${v}<input data-f="${k}" value="${esc(s[k])}"></label>`).join('')
     +'<div class="row">'+COL.map(c=>`<button class="dot" style="background:${c}" data-a="color" data-id="${c}" aria-label="لون المادة"></button>`).join('')+'</div><button data-a="del">حذف المادة</button>';
   if(tab=='news')h+='<label>تبليغ جديد<textarea id="txt" rows="3"></textarea></label><label>التاريخ<input type="date" id="date"></label><div class="row"><button class="go" data-a="post">إضافة التبليغ</button></div>'
@@ -115,6 +142,7 @@ function render(){
   app.innerHTML=h;
   if(tab=='files')listFiles(s.id);
 }
+app.addEventListener('keydown',e=>{if(e.key=='Enter'&&e.target.id=='new')app.querySelector('[data-a=add]').click()});
 app.addEventListener('mousedown',e=>{if(e.target.closest('[data-a=hi],[data-a=fg],[data-a=plain]'))e.preventDefault()});
 app.addEventListener('click',e=>{
   const b=e.target.closest('[data-a]');if(!b)return;
@@ -288,7 +316,7 @@ async function openFile(id){
       pages=await Promise.all(Object.keys(z.files).filter(k=>/^ppt\/slides\/slide\d+\.xml$/.test(k)).sort((a,b)=>num(a)-num(b)).map(async k=>xml(await z.file(k).async('string'))))}
     else msg='هذه صيغة قديمة ولا يمكن عرضها. احفظ الملف بصيغة PDF وارفعه من جديد.';
   }catch(e){msg='تعذّر عرض الملف. تأكد من الإنترنت ومن سلامة الملف.'}
-  v.innerHTML=`<div class="row"><button id="x">رجوع</button><a id="dl" download="${esc(F.name)}">تنزيل الأصلي</a><button id="sv" class="go">حفظ الملخص</button><label style="margin:0"><input type="checkbox" id="fa" style="width:auto"> مع النص الكامل</label></div>
+  v.innerHTML=`<div class="row"><button id="x">رجوع</button><a id="dl" download="${esc(F.name)}">تنزيل الأصلي</a><button id="sv" class="go">حفظ الملخص PDF</button><label style="margin:0"><input type="checkbox" id="fa" style="width:auto"> مع النص الكامل</label></div>
   <div class="row"><select id="st"><option value="">قراءة</option><option>⭐</option><option>❗</option><option>✅</option><option>❓</option><option>📌</option><option value="t">كتابة مظللة</option></select><input type="color" id="hc" value="#ffe866" style="width:50px;padding:2px" aria-label="لون التظليل"><input type="text" id="mt" placeholder="نص الملاحظة"></div>
   <div class="row"><select id="sl" style="width:auto" aria-label="طول الملخص"><option value="0.12">ملخص قصير</option><option value="0.25" selected>ملخص متوسط</option><option value="0.4">ملخص طويل</option></select><button id="sm" class="go">تلخيص</button><label style="margin:0"><input type="checkbox" id="tw" style="width:auto"> مع الترجمة</label></div>
   <div id="sumbox" class="item" dir="auto" hidden></div>
@@ -350,43 +378,84 @@ async function tr1(text){
 /* الخدمة ترجع رموزاً مثل &#39; فتظهر كأخطاء إملائية، لذلك تُحوَّل إلى حروفها */
 const unesc=s=>{const t=document.createElement('textarea');t.innerHTML=s;return t.value};
 let busy=false;
+/* ينشئ ملف PDF كاملاً داخل المتصفح بدون أي مكتبة أو خدمة: كل صفحة تُرسم على canvas (فيتولى المتصفح وصل الحروف العربية واتجاه الكتابة) ثم تُضمَّن في PDF */
+async function makePdf(blocks){
+  try{await document.fonts.load('30px Tajawal');await document.fonts.load('700 30px Tajawal')}catch(e){}
+  const W=1240,H=1754,M=90,FONT='Tajawal,"Segoe UI",Arial,sans-serif',AR=/[؀-ۿ]/,cvs=[];
+  let cv,cx,y;
+  const newPage=()=>{cv=document.createElement('canvas');cv.width=W;cv.height=H;cx=cv.getContext('2d');cx.fillStyle='#fff';cx.fillRect(0,0,W,H);y=M;cvs.push(cv)};
+  const style=(size,wt,col,rtl)=>{cx.font=`${wt} ${size}px ${FONT}`;cx.fillStyle=col;cx.direction=rtl?'rtl':'ltr';cx.textAlign=rtl?'right':'left'};
+  const draw=(text,size,wt,col)=>{
+    const rtl=AR.test(text),x=rtl?W-M:M,lh=size*1.7,lines=[];let cur='';
+    style(size,wt,col,rtl);
+    for(const w of String(text).split(' ')){const t=cur?cur+' '+w:w;if(cx.measureText(t).width>W-2*M&&cur){lines.push(cur);cur=w}else cur=t}
+    if(cur)lines.push(cur);
+    for(const l of lines){if(y+lh>H-M){newPage();style(size,wt,col,rtl)}cx.fillText(l,x,y+size);y+=lh}
+  };
+  newPage();
+  for(const b of blocks){
+    if(b.k=='h1'){draw(b.o,46,'700','#1d2147');y+=10}
+    else if(b.k=='h2'){y+=24;draw(b.o,38,'700','#3d3bb3')}
+    else if(b.k=='h3'){y+=14;draw(b.o,30,'700','#555555')}
+    else{draw(b.o,30,'400','#111111');if(b.tr)draw(b.tr,26,'400','#1d4ed8');y+=14}
+  }
+  const imgs=[];
+  for(const c of cvs){const bl=await new Promise(r=>c.toBlob(r,'image/jpeg',.82));imgs.push(new Uint8Array(await bl.arrayBuffer()))}
+  const enc=new TextEncoder(),parts=[],offs=[];let len=0;
+  const add=d=>{const u=typeof d=='string'?enc.encode(d):d;parts.push(u);len+=u.length};
+  const obj=(id,fn)=>{offs[id]=len;add(`${id} 0 obj\n`);fn();add('\nendobj\n')};
+  const N=imgs.length;
+  add('%PDF-1.4\n');
+  obj(1,()=>add('<< /Type /Catalog /Pages 2 0 R >>'));
+  obj(2,()=>add(`<< /Type /Pages /Count ${N} /Kids [${imgs.map((_,i)=>`${3+3*i} 0 R`).join(' ')}] >>`));
+  imgs.forEach((bytes,i)=>{
+    const pg=3+3*i,ct=pg+1,im=pg+2,cs='q 595 0 0 842 0 0 cm /Im0 Do Q';
+    obj(pg,()=>add(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /XObject << /Im0 ${im} 0 R >> >> /Contents ${ct} 0 R >>`));
+    obj(ct,()=>add(`<< /Length ${cs.length} >>\nstream\n${cs}\nendstream`));
+    obj(im,()=>{add(`<< /Type /XObject /Subtype /Image /Width ${W} /Height ${H} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${bytes.length} >>\nstream\n`);add(bytes);add('\nendstream')});
+  });
+  const xr=len,total=3*N+3;
+  add(`xref\n0 ${total}\n0000000000 65535 f \n`);
+  for(let i=1;i<total;i++)add(String(offs[i]).padStart(10,'0')+' 00000 n \n');
+  add(`trailer\n<< /Size ${total} /Root 1 0 R >>\nstartxref\n${xr}\n%%EOF`);
+  return new Blob(parts,{type:'application/pdf'});
+}
 async function saveAll(btn){
   if(busy)return;busy=true;
-  const src=F,doc=pdf,all=pages,run=()=>!v.hidden&&F==src;let body='',done=0,failed=false;
-  const tw=!!$('#tw')?.checked,full=!!$('#fa')?.checked,lbl=btn.textContent;
-  /* الترجمة اختيارية: بدون علامة «مع الترجمة» يُحفظ النص والملخص بلغتهما الأصلية فقط */
-  const row=async s=>{const t=tw?await tr1(s):'';done++;
-    return t?`<p dir="auto"><b>${esc(t)}</b><br><span style="color:#666">${esc(s)}</span></p>`:`<p dir="auto">${esc(s)}</p>`};
+  const src=F,doc=pdf,all=pages,run=()=>!v.hidden&&F==src,lbl=btn.textContent;
+  const tw=!!$('#tw')?.checked,full=!!$('#fa')?.checked;
+  const blocks=[];let done=0,failed=false;
+  /* الترجمة اختيارية: بدون علامة «مع الترجمة» يُحفظ الملخص بلغته الأصلية فقط */
+  const row=async s=>{const t=tw?await tr1(s):'';done++;blocks.push({k:'p',o:s,tr:t})};
   try{
     btn.textContent='جاري قراءة الملف…';
     const texts=await allTexts(doc,all);
-    /* الملخص أولاً ثم باقي الصفحات */
-    body+='<h2>الملخص</h2>';
+    blocks.push({k:'h1',o:src.name.replace(/\.\w+$/,'')},{k:'h2',o:'الملخص'});
     for(const s of summarize(docSents(texts),+($('#sl')?.value||.25))){
       if(!run()){busy=false;btn.textContent=lbl;return}
       btn.textContent=tw?'جاري ترجمة الملخص…':'جاري تجهيز الملخص…';
-      body+=await row(s.t);
+      await row(s.t);
     }
     /* النص الأصلي لا يُحفظ إلا إذا اخترت «مع النص الكامل» */
-    if(full)body+=tw?'<h2>الترجمة الكاملة</h2>':'<h2>النص الكامل</h2>';
+    if(full)blocks.push({k:'h2',o:tw?'الترجمة الكاملة':'النص الكامل'});
     for(let i=0;full&&i<all.length;i++){
-      const text=texts[i];
-      body+=`<h3>صفحة ${i+1}</h3>`;
-      for(const line of text.split('\n').flatMap(x=>sents(x))){
+      blocks.push({k:'h3',o:`صفحة ${i+1}`});
+      for(const line of texts[i].split('\n').flatMap(x=>sents(x))){
         if(!run()){busy=false;btn.textContent=lbl;return}
         if(!/\p{L}{2}/u.test(line))continue;
         btn.textContent=`${tw?'جاري الترجمة':'جاري التجهيز'} ${i+1} / ${all.length}`;
-        body+=await row(line.trim());
+        await row(line.trim());
       }
-    }}catch(e){failed=true;body+=`<p><b>توقف ${tw?'الترجمة':'التجهيز'} هنا، والملف غير كامل.</b></p>`}
+    }}catch(e){failed=true;blocks.push({k:'p',o:`توقف ${tw?'الترجمة':'التجهيز'} هنا، والملف غير كامل.`,tr:''})}
   busy=false;
   if(!done){btn.textContent=failed?'تعذّر الحفظ، حاول لاحقاً':'لا يوجد نص للحفظ';return}
+  btn.textContent='جاري إنشاء ملف PDF…';
+  let blob;try{blob=await makePdf(blocks)}catch(e){btn.textContent='تعذّر إنشاء ملف PDF';return}
   const kind=full?(tw?'ترجمة وملخص':'نص وملخص'):(tw?'ملخص مترجم':'ملخص');
-  const name=(failed?'ناقص - ':'')+kind+' - '+src.name.replace(/\.\w+$/,'')+'.doc';
-  const blob=new Blob(['\ufeff<html dir="rtl"><head><meta charset="utf-8"></head><body>'+body+'</body></html>'],{type:'application/msword'});
-  const plain=new DOMParser().parseFromString(body.replace(/<\/(p|h3)>|<br>/g,'$&\n'),'text/html').body.textContent;
+  const name=(failed?'ناقص - ':'')+kind+' - '+src.name.replace(/\.\w+$/,'')+'.pdf';
+  const plain=blocks.map(b=>(b.tr?b.tr+'\n':'')+b.o).join('\n\n');
   try{await idb('put',{id:'f'+Date.now(),sid:src.sid,name,blob,text:plain,marks:[]});listFiles(src.sid)}catch(e){}
-  const l=document.createElement('a');l.href=URL.createObjectURL(blob);l.download=name;l.textContent=(failed?'حُفظ جزء فقط. ':'تم الحفظ. ')+'اضغط للتنزيل';btn.replaceWith(l);
+  const l=document.createElement('a');l.href=URL.createObjectURL(blob);l.download=name;l.textContent=(failed?'حُفظ جزء فقط. ':'تم الحفظ. ')+'اضغط لتنزيل ملف PDF';btn.replaceWith(l);
 }
 async function translate(rows,my){
   const out=$('#ar'),say2=t=>{out.hidden=false;out.textContent=t};

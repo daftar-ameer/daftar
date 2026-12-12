@@ -250,6 +250,7 @@ function engine(key){
       const lib=await(tfp??=import(TF));lib.env.allowLocalModels=false;
       const got={};
       const pipe=await lib.pipeline('translation','Xenova/opus-mt-'+key,{progress_callback:p=>{
+        if(p.status=='done'&&/onnx/.test(p.file))prog('اكتمل التنزيل، جاري تشغيل المترجم… ممكن يأخذ دقيقة أو أكثر والصفحة تتجمد مؤقتاً. لا تسدها.');
         if(p.status=='progress'){got[p.file]=p.loaded;prog('تنزيل المترجم: '+Math.round(Object.values(got).reduce((a,b)=>a+b,0)/1048576)+' ميغابايت')}}});
       return async x=>(await pipe(x,{max_new_tokens:512}))[0].translation_text;
     }finally{prog()}
@@ -285,7 +286,7 @@ async function translateCard(btn,s,item){
       to[key]??=await tr1(text);
     }
     say('تمت الترجمة');
-  }catch(e){console.error(e);say('تعذّر تشغيل المترجم. تأكد من الإنترنت (مطلوب أول مرة) وحاول ثانية.')}
+  }catch(e){console.error(e);say('تعذّر تشغيل المترجم. تأكد من الإنترنت (مطلوب أول مرة) وحاول ثانية.');prog('تعذّر تشغيل المترجم. صوّر هذه الرسالة (اضغط عليها لإغلاقها): '+String(e?.message||e).slice(0,200));$('#prog').onclick=()=>prog()}
   trBusy=false;btn.textContent=label;
   if(!S.includes(s))return;
   save(s);if(cur==s.id&&(tab=='sum'||tab=='quiz')){const y=scrollY,m=$('#status').textContent;render();scrollTo(0,y);say(m)}

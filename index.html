@@ -255,6 +255,7 @@ async function doSummary(btn){
   if(!sum.length){box.textContent='لا يوجد نص كافٍ للتلخيص (قد يكون الملف صورة).';return}
   box.innerHTML=`<b>الملخص (${sum.length} جملة)</b>`+sum.map(s=>`<div><p dir="auto">${esc(s.t)} <small>(ص${s.p})</small></p><div class="tr" dir="auto"></div></div>`).join('');
   const trs=box.querySelectorAll('.tr');
+  if(!$('#tw').checked){trs.forEach(x=>x.remove());return}
   try{for(let i=0;i<sum.length;i++){const t=await tr1(sum[i].t);if(F!=src||my!=sjob)return;trs[i].textContent=t}}
   catch(e){if(F==src&&my==sjob)trs.forEach(x=>{if(!x.textContent)x.remove()}),box.insertAdjacentHTML('beforeend','<small>الملخص جاهز. تعذّرت الترجمة الآن (انتهت حصة الترجمة المجانية أو لا يوجد إنترنت).</small>')}
 }
@@ -271,9 +272,9 @@ async function openFile(id){
       pages=await Promise.all(Object.keys(z.files).filter(k=>/^ppt\/slides\/slide\d+\.xml$/.test(k)).sort((a,b)=>num(a)-num(b)).map(async k=>xml(await z.file(k).async('string'))))}
     else msg='هذه صيغة قديمة ولا يمكن عرضها. احفظ الملف بصيغة PDF وارفعه من جديد.';
   }catch(e){msg='تعذّر عرض الملف. تأكد من الإنترنت ومن سلامة الملف.'}
-  v.innerHTML=`<div class="row"><button id="x">رجوع</button><a id="dl" download="${esc(F.name)}">تنزيل الأصلي</a><button id="sv" class="go">حفظ الترجمة الكاملة</button></div>
+  v.innerHTML=`<div class="row"><button id="x">رجوع</button><a id="dl" download="${esc(F.name)}">تنزيل الأصلي</a><button id="sv" class="go">حفظ النص والملخص</button></div>
   <div class="row"><select id="st"><option value="">قراءة</option><option>⭐</option><option>❗</option><option>✅</option><option>❓</option><option>📌</option><option value="t">كتابة مظللة</option></select><input type="color" id="hc" value="#ffe866" style="width:50px;padding:2px" aria-label="لون التظليل"><input type="text" id="mt" placeholder="نص الملاحظة"></div>
-  <div class="row"><select id="sl" style="width:auto" aria-label="طول الملخص"><option value="0.12">ملخص قصير</option><option value="0.25" selected>ملخص متوسط</option><option value="0.4">ملخص طويل</option></select><button id="sm" class="go">تلخيص</button></div>
+  <div class="row"><select id="sl" style="width:auto" aria-label="طول الملخص"><option value="0.12">ملخص قصير</option><option value="0.25" selected>ملخص متوسط</option><option value="0.4">ملخص طويل</option></select><button id="sm" class="go">تلخيص</button><label style="margin:0"><input type="checkbox" id="tw" style="width:auto"> مع الترجمة</label></div>
   <div id="sumbox" class="item" dir="auto" hidden></div>
   <div class="row"><button id="pv">السابق</button><span id="num"></span><button id="nx">التالي</button><label><input type="checkbox" id="au" style="width:auto"> ترجمة فوق الجمل</label></div>
   <div id="pg" dir="auto"></div><div id="ar" class="item" dir="auto" hidden></div>`;
@@ -325,32 +326,34 @@ let busy=false;
 async function saveAll(btn){
   if(busy)return;busy=true;
   const src=F,doc=pdf,all=pages,run=()=>!v.hidden&&F==src;let body='',done=0,failed=false;
+  const tw=!!$('#tw')?.checked,lbl=btn.textContent;
+  /* الترجمة اختيارية: بدون علامة «مع الترجمة» يُحفظ النص والملخص بلغتهما الأصلية فقط */
+  const row=async s=>{const t=tw?await tr1(s):'';done++;
+    return t?`<p dir="auto"><b>${esc(t)}</b><br><span style="color:#666">${esc(s)}</span></p>`:`<p dir="auto">${esc(s)}</p>`};
   try{
     btn.textContent='جاري قراءة الملف…';
     const texts=await allTexts(doc,all);
-    /* الملخص أولاً، مع ترجمته، ثم باقي الصفحات */
+    /* الملخص أولاً ثم باقي الصفحات */
     body+='<h2>الملخص</h2>';
     for(const s of summarize(docSents(texts),+($('#sl')?.value||.25))){
-      if(!run()){busy=false;return}
-      btn.textContent='جاري ترجمة الملخص…';
-      const t=await tr1(s.t);done++;
-      body+=`<p dir="auto"><b>${esc(t)}</b><br><span style="color:#666">${esc(s.t)}</span></p>`;
+      if(!run()){busy=false;btn.textContent=lbl;return}
+      btn.textContent=tw?'جاري ترجمة الملخص…':'جاري تجهيز الملخص…';
+      body+=await row(s.t);
     }
-    body+='<h2>الترجمة الكاملة</h2>';
+    body+=tw?'<h2>الترجمة الكاملة</h2>':'<h2>النص الكامل</h2>';
     for(let i=0;i<all.length;i++){
       const text=texts[i];
       body+=`<h3>صفحة ${i+1}</h3>`;
       for(const line of text.split('\n').flatMap(x=>sents(x))){
-        if(!run()){busy=false;return}
+        if(!run()){busy=false;btn.textContent=lbl;return}
         if(!/\p{L}{2}/u.test(line))continue;
-        btn.textContent=`جاري الترجمة ${i+1} / ${all.length}`;
-        const t=await tr1(line.trim());done++;
-        body+=`<p dir="auto"><b>${esc(t)}</b><br><span style="color:#666">${esc(line)}</span></p>`;
+        btn.textContent=`${tw?'جاري الترجمة':'جاري التجهيز'} ${i+1} / ${all.length}`;
+        body+=await row(line.trim());
       }
-    }}catch(e){failed=true;body+='<p><b>توقفت الترجمة هنا، والملف غير كامل.</b></p>'}
+    }}catch(e){failed=true;body+=`<p><b>توقف ${tw?'الترجمة':'التجهيز'} هنا، والملف غير كامل.</b></p>`}
   busy=false;
-  if(!done){btn.textContent=failed?'تعذّرت الترجمة، حاول لاحقاً':'لا يوجد نص للترجمة';return}
-  const name=(failed?'ترجمة ناقصة - ':'ترجمة - ')+src.name.replace(/\.\w+$/,'')+'.doc';
+  if(!done){btn.textContent=failed?'تعذّر الحفظ، حاول لاحقاً':'لا يوجد نص للحفظ';return}
+  const name=(failed?'ناقص - ':'')+(tw?'ترجمة - ':'نص وملخص - ')+src.name.replace(/\.\w+$/,'')+'.doc';
   const blob=new Blob(['\ufeff<html dir="rtl"><head><meta charset="utf-8"></head><body>'+body+'</body></html>'],{type:'application/msword'});
   const plain=new DOMParser().parseFromString(body.replace(/<\/(p|h3)>|<br>/g,'$&\n'),'text/html').body.textContent;
   try{await idb('put',{id:'f'+Date.now(),sid:src.sid,name,blob,text:plain,marks:[]});listFiles(src.sid)}catch(e){}

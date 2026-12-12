@@ -39,6 +39,8 @@ nav button{padding:8px 2px}
 #pg{container-type:inline-size;overflow:hidden;direction:ltr}#pg .tx{direction:rtl}
 .ov{position:absolute;background:#fff3a8ee;color:#0b2a8a;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none}.ov:empty{display:none}
 .tr{color:#1d4ed8;font-size:13px;background:#fff3a8;margin-top:8px}
+.ow{position:absolute;transform:translateX(-50%);background:#fff3a8ee;color:#0b2a8a;line-height:1.1;white-space:nowrap;padding:0 2px;pointer-events:none}.ow:empty{display:none}
+.tx.w{line-height:2.8}.tx ruby{ruby-position:over}.tx rt{color:#1d4ed8;background:#fff3a8;font-size:.55em;line-height:1.2}
 #ar[hidden],#sumbox[hidden]{display:none}
 #sumbox{display:block;margin:8px 0}#sumbox p{margin:6px 0;white-space:normal}#sumbox .tr{padding:4px 8px;border-radius:6px;margin:2px 0 8px}
 </style>
@@ -177,9 +179,13 @@ let F,pdf,pages,n,cache={};
 const xml=t=>{const d=new DOMParser().parseFromString(t,'text/xml');return [...d.getElementsByTagName('*')].filter(x=>x.localName=='p').map(p=>[...p.getElementsByTagName('*')].filter(x=>x.localName=='t').map(x=>x.textContent).join('')).join('\n')};
 const MAX=240;
 /* يقسّم النص إلى جمل كاملة عند علامات الترقيم فقط، وإن طالت الجملة يقصّها عند أقرب مسافة (لا يقطع كلمة أبداً) */
+/* تنظيف إملائي: حذف علامات الاتجاه والتطويل، ضبط المسافات حول علامات الترقيم والأقواس، وأول حرف كبير للإنجليزية */
+const BIDI=/[​-‏‪-‮⁦-⁩ـ﻿]/g;
+const fix=(s,cap)=>{s=String(s).replace(BIDI,'').replace(/\s+/g,' ').replace(/\s+([،؛؟,;!?.])/g,'$1').replace(/([،؛؟,;!?])(?=\p{L})/gu,'$1 ').replace(/\(\s+/g,'(').replace(/\s+\)/g,')').trim();
+  return cap?s.replace(/^[a-z]/,c=>c.toUpperCase()):s};
 const sents=(text,max=MAX)=>{
   const out=[];
-  for(let s of String(text).replace(/\s+/g,' ').trim().split(/(?<=[.!?؟؛])\s+/)){
+  for(let s of fix(text).split(/(?<=[.!?؟؛])\s+/)){
     while(s.length>max){let k=s.lastIndexOf(' ',max);if(k<max*.4)k=max;out.push(s.slice(0,k).trim());s=s.slice(k).trim()}
     if(s)out.push(s)}
   return out;
@@ -198,7 +204,7 @@ function pdfLines(items,vp){
   for(const i of items){
     if(!i.str)continue;
     const t=pdfjsLib.Util.transform(vp.transform,i.transform),h=Math.hypot(t[2],t[3])||1,x=t[4],w=i.width*vp.scale;
-    a.push({s:i.str,x,y:t[5],h,r:x+w});
+    a.push({s:i.str,x,y:t[5],h,r:x+w,d:i.dir});
   }
   a.sort((p,q)=>p.y-q.y);
   const rows=[];
@@ -211,11 +217,21 @@ function pdfLines(items,vp){
     const ar=(all.match(/[؀-ۿݐ-ݿﭐ-﷿ﹰ-﻿]/g)||[]).length,la=(all.match(/[A-Za-z]/g)||[]).length;
     const rtl=ar>la;
     const its=[...r.items].sort((p,q)=>rtl?q.x-p.x:p.x-q.x);
-    let s='',prev=null;
+    const chars=[];let prev=null;
     for(const it of its){
-      if(prev){const gap=rtl?prev.x-it.r:it.x-prev.r;if(gap>r.h*.2&&!/\s$/.test(s)&&!/^\s/.test(it.s))s+=' '}
-      s+=it.s;prev=it}
-    return {str:s.replace(/\s+/g,' ').trim().normalize('NFKC'),x:Math.min(...r.items.map(i=>i.x)),y:r.y,h:r.h,r:Math.max(...r.items.map(i=>i.r))};
+      if(prev){const gap=rtl?prev.x-it.r:it.x-prev.r,last=chars.at(-1);if(gap>r.h*.2&&last&&!/\s/.test(last.c)&&!/^\s/.test(it.s))chars.push({c:' ',x0:0,x1:0})}
+      const cw=(it.r-it.x)/Math.max(it.s.length,1),ir=it.d=='rtl'||(it.d!='ltr'&&/[؀-ۿ]/.test(it.s));
+      for(let k=0;k<it.s.length;k++){const x0=ir?it.r-(k+1)*cw:it.x+k*cw;chars.push({c:it.s[k],x0,x1:x0+cw})}
+      prev=it}
+    /* الكلمات مع مواضعها (لخيار الترجمة فوق كل كلمة) */
+    const words=[];let cur=null;
+    for(const ch of chars){
+      if(/\s/.test(ch.c)){cur=null;continue}
+      if(!cur){cur={s:'',x0:ch.x0,x1:ch.x1};words.push(cur)}
+      cur.s+=ch.c;cur.x0=Math.min(cur.x0,ch.x0);cur.x1=Math.max(cur.x1,ch.x1)}
+    words.forEach(w=>w.s=w.s.normalize('NFKC').replace(BIDI,''));
+    const kept=words.filter(w=>w.s);
+    return {str:fix(kept.map(w=>w.s).join(' ')),words:kept,x:Math.min(...r.items.map(i=>i.x)),y:r.y,h:r.h,r:Math.max(...r.items.map(i=>i.r))};
   }).filter(l=>/\S/.test(l.str));
 }
 /* نص الصفحة كاملاً: الأسطر المتتالية تُدمج بمسافة، والفراغ الكبير بين الفقرات يصبح سطراً جديداً */
@@ -272,11 +288,11 @@ async function openFile(id){
       pages=await Promise.all(Object.keys(z.files).filter(k=>/^ppt\/slides\/slide\d+\.xml$/.test(k)).sort((a,b)=>num(a)-num(b)).map(async k=>xml(await z.file(k).async('string'))))}
     else msg='هذه صيغة قديمة ولا يمكن عرضها. احفظ الملف بصيغة PDF وارفعه من جديد.';
   }catch(e){msg='تعذّر عرض الملف. تأكد من الإنترنت ومن سلامة الملف.'}
-  v.innerHTML=`<div class="row"><button id="x">رجوع</button><a id="dl" download="${esc(F.name)}">تنزيل الأصلي</a><button id="sv" class="go">حفظ النص والملخص</button></div>
+  v.innerHTML=`<div class="row"><button id="x">رجوع</button><a id="dl" download="${esc(F.name)}">تنزيل الأصلي</a><button id="sv" class="go">حفظ الملخص</button><label style="margin:0"><input type="checkbox" id="fa" style="width:auto"> مع النص الكامل</label></div>
   <div class="row"><select id="st"><option value="">قراءة</option><option>⭐</option><option>❗</option><option>✅</option><option>❓</option><option>📌</option><option value="t">كتابة مظللة</option></select><input type="color" id="hc" value="#ffe866" style="width:50px;padding:2px" aria-label="لون التظليل"><input type="text" id="mt" placeholder="نص الملاحظة"></div>
   <div class="row"><select id="sl" style="width:auto" aria-label="طول الملخص"><option value="0.12">ملخص قصير</option><option value="0.25" selected>ملخص متوسط</option><option value="0.4">ملخص طويل</option></select><button id="sm" class="go">تلخيص</button><label style="margin:0"><input type="checkbox" id="tw" style="width:auto"> مع الترجمة</label></div>
   <div id="sumbox" class="item" dir="auto" hidden></div>
-  <div class="row"><button id="pv">السابق</button><span id="num"></span><button id="nx">التالي</button><label><input type="checkbox" id="au" style="width:auto"> ترجمة فوق الجمل</label></div>
+  <div class="row"><button id="pv">السابق</button><span id="num"></span><button id="nx">التالي</button><label><input type="checkbox" id="au" style="width:auto"> ترجمة فوق الجمل</label><label><input type="checkbox" id="aw" style="width:auto"> ترجمة فوق كل كلمة</label></div>
   <div id="pg" dir="auto"></div><div id="ar" class="item" dir="auto" hidden></div>`;
   $('#dl').href=URL.createObjectURL(F.blob);
   if(msg||F.text)$('#sv').remove();
@@ -284,20 +300,29 @@ async function openFile(id){
 }
 let job=0;
 async function show(){
-  const my=++job,el=document.createElement('div'),on=$('#au').checked,rows=[];
+  const my=++job,el=document.createElement('div'),mode=$('#aw').checked?'w':$('#au').checked?'s':'',on=mode=='s',wd=mode=='w',rows=[];
   $('#ar').hidden=true;
   if(pdf){const p=await pdf.getPage(n+1),vp=p.getViewport({scale:2}),c=document.createElement('canvas');c.width=vp.width;c.height=vp.height;
     await p.render({canvasContext:c.getContext('2d'),viewport:vp}).promise;el.append(c);
-    if(on){const lines=pdfLines((await p.getTextContent()).items,vp);
-      for(const l of lines){const o=document.createElement('div');o.className='ov';
+    if(on||wd){const lines=pdfLines((await p.getTextContent()).items,vp);
+      if(wd)for(const l of lines)for(const w of l.words){const o=document.createElement('div');o.className='ow';
+        o.style.cssText=`left:${(w.x0+w.x1)/2/vp.width*100}%;bottom:${100-(l.y-l.h*.85)/vp.height*100}%;font-size:${Math.max(l.h/vp.width*45,1.3)}cqw`;
+        el.append(o);rows.push([w.s.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu,''),o])}
+      else for(const l of lines){const o=document.createElement('div');o.className='ov';
         o.style.cssText=`left:${l.x/vp.width*100}%;bottom:${100-(l.y-l.h*.85)/vp.height*100}%;max-width:${100-l.x/vp.width*100}%;font-size:${Math.max(l.h/vp.width*65,1.8)}cqw`;
         el.append(o);rows.push([l.str,o])}}}
   else{el.className='tx';
     if(on)for(const line of pages[n].split('\n').flatMap(x=>sents(x))){if(!line.trim())continue;const o=document.createElement('div'),q=document.createElement('div');o.className='tr';q.textContent=line;q.dir='auto';el.append(o,q);rows.push([line,o])}
+    else if(wd){el.classList.add('w');
+      for(const par of pages[n].split('\n')){const d=document.createElement('div');
+        for(const tok of par.split(/(\s+)/)){if(!tok)continue;if(/^\s+$/.test(tok)){d.append(tok);continue}
+          const ru=document.createElement('ruby'),rt=document.createElement('rt');ru.append(tok,rt);d.append(ru);
+          rows.push([tok.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu,''),rt])}
+        el.append(d)}}
     else el.textContent=pages[n]}
   if(my!=job)return;
   $('#pg').replaceChildren(el);$('#num').textContent=(n+1)+' / '+pages.length;marks();
-  if(on)translate(rows,my);
+  if(on||wd)translate(rows,my);
 }
 function marks(){
   $('#pg').querySelectorAll('.mk').forEach(x=>x.remove());
@@ -316,17 +341,19 @@ async function localTr(pair,text){
 async function tr1(text){
   if(cache[text])return cache[text];
   const pair=/[\u0600-\u06ff]/.test(text)?'ar|en':'en|ar';let r='';
-  const loc=await localTr(pair,text);if(loc)return cache[text]=loc;
+  const cap=/\s/.test(text),loc=await localTr(pair,text);if(loc)return cache[text]=fix(loc,cap);
   for(const part of sents(text)){
     const j=await(await fetch('https://api.mymemory.translated.net/get?langpair='+pair+'&q='+encodeURIComponent(part))).json();
-    if(j.responseStatus!=200)throw 0;r+=j.responseData.translatedText+' '}
-  return cache[text]=r;
+    if(j.responseStatus!=200)throw 0;r+=unesc(j.responseData.translatedText)+' '}
+  return cache[text]=fix(r,cap);
 }
+/* الخدمة ترجع رموزاً مثل &#39; فتظهر كأخطاء إملائية، لذلك تُحوَّل إلى حروفها */
+const unesc=s=>{const t=document.createElement('textarea');t.innerHTML=s;return t.value};
 let busy=false;
 async function saveAll(btn){
   if(busy)return;busy=true;
   const src=F,doc=pdf,all=pages,run=()=>!v.hidden&&F==src;let body='',done=0,failed=false;
-  const tw=!!$('#tw')?.checked,lbl=btn.textContent;
+  const tw=!!$('#tw')?.checked,full=!!$('#fa')?.checked,lbl=btn.textContent;
   /* الترجمة اختيارية: بدون علامة «مع الترجمة» يُحفظ النص والملخص بلغتهما الأصلية فقط */
   const row=async s=>{const t=tw?await tr1(s):'';done++;
     return t?`<p dir="auto"><b>${esc(t)}</b><br><span style="color:#666">${esc(s)}</span></p>`:`<p dir="auto">${esc(s)}</p>`};
@@ -340,8 +367,9 @@ async function saveAll(btn){
       btn.textContent=tw?'جاري ترجمة الملخص…':'جاري تجهيز الملخص…';
       body+=await row(s.t);
     }
-    body+=tw?'<h2>الترجمة الكاملة</h2>':'<h2>النص الكامل</h2>';
-    for(let i=0;i<all.length;i++){
+    /* النص الأصلي لا يُحفظ إلا إذا اخترت «مع النص الكامل» */
+    if(full)body+=tw?'<h2>الترجمة الكاملة</h2>':'<h2>النص الكامل</h2>';
+    for(let i=0;full&&i<all.length;i++){
       const text=texts[i];
       body+=`<h3>صفحة ${i+1}</h3>`;
       for(const line of text.split('\n').flatMap(x=>sents(x))){
@@ -353,7 +381,8 @@ async function saveAll(btn){
     }}catch(e){failed=true;body+=`<p><b>توقف ${tw?'الترجمة':'التجهيز'} هنا، والملف غير كامل.</b></p>`}
   busy=false;
   if(!done){btn.textContent=failed?'تعذّر الحفظ، حاول لاحقاً':'لا يوجد نص للحفظ';return}
-  const name=(failed?'ناقص - ':'')+(tw?'ترجمة - ':'نص وملخص - ')+src.name.replace(/\.\w+$/,'')+'.doc';
+  const kind=full?(tw?'ترجمة وملخص':'نص وملخص'):(tw?'ملخص مترجم':'ملخص');
+  const name=(failed?'ناقص - ':'')+kind+' - '+src.name.replace(/\.\w+$/,'')+'.doc';
   const blob=new Blob(['\ufeff<html dir="rtl"><head><meta charset="utf-8"></head><body>'+body+'</body></html>'],{type:'application/msword'});
   const plain=new DOMParser().parseFromString(body.replace(/<\/(p|h3)>|<br>/g,'$&\n'),'text/html').body.textContent;
   try{await idb('put',{id:'f'+Date.now(),sid:src.sid,name,blob,text:plain,marks:[]});listFiles(src.sid)}catch(e){}
@@ -362,12 +391,18 @@ async function saveAll(btn){
 async function translate(rows,my){
   const out=$('#ar'),say2=t=>{out.hidden=false;out.textContent=t};
   if(!rows.length)return say2('لا يوجد نص قابل للترجمة بهذه الصفحة (قد تكون صورة).');
-  try{for(const [text,o] of rows){
-      if(!/\p{L}{2}/u.test(text))continue;
-      await tr1(text);
+  /* ثلاث ترجمات متوازية لتسريع ترجمة الكلمات، والكلمة المكررة تُترجم مرة واحدة من الذاكرة */
+  let i=0,err=false;
+  const work=async()=>{
+    while(i<rows.length&&!err&&my==job){
+      const [text,o]=rows[i++];
+      if(!/\p{L}/u.test(text))continue;
+      try{await tr1(text)}catch(e){err=true;return}
       if(my!=job)return;o.textContent=cache[text];o.dir='auto';
     }
-  }catch(e){if(my==job)say2('تعذّرت الترجمة (انتهت الحصة المجانية لليوم أو لا يوجد إنترنت).')}
+  };
+  await Promise.all([work(),work(),work()]);
+  if(err&&my==job)say2('تعذّرت الترجمة (انتهت الحصة المجانية لليوم أو لا يوجد إنترنت).');
 }
 const keep=()=>idb('put',F).catch(()=>say('لم يتم حفظ الملصق'));
 v.addEventListener('click',e=>{
@@ -383,7 +418,11 @@ v.addEventListener('click',e=>{
   const r=pg.getBoundingClientRect();
   F.marks.push({p:n,x:(e.clientX-r.left)/r.width*100,y:(e.clientY-r.top)/r.height*100,text,t:kind=='t',c:$('#hc').value});keep();marks();
 });
-v.addEventListener('change',e=>{if(e.target.id=='au')show()});
+v.addEventListener('change',e=>{
+  const id=e.target.id;if(id!='au'&&id!='aw')return;
+  if(e.target.checked)$(id=='au'?'#aw':'#au').checked=false;
+  show();
+});
 load();
 </script>
 </body>

@@ -39,6 +39,7 @@ nav button{padding:8px 1px;font-size:13px}
 .mk{position:absolute;transform:translate(-50%,-50%);width:auto;max-width:70%;border:0;padding:2px 6px;color:#111;background:none;font-size:22px}.mk.t{font-size:13px}
 #pg{container-type:inline-size;overflow:hidden;direction:ltr}#pg .tx{direction:rtl}
 .q{display:block}.q p{margin:0 0 8px}.opt{display:block;width:100%;text-align:start;margin:6px 0;font-weight:400}.opt.ok{border:2px solid #1c9d5b;font-weight:700}.opt.no{border:2px solid #d63a4a}
+.quiz .row,.sum .row{flex-wrap:wrap}
 .quiz h2{font-size:19px;margin-top:18px;overflow-wrap:anywhere}
 nav button{min-width:0}
 .tr{display:block;color:var(--main);font-size:14px;font-weight:400}
@@ -51,6 +52,7 @@ nav button{min-width:0}
 <div id="prog" role="status" hidden></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"></script>
 <script>
 document.documentElement.dir="rtl";document.documentElement.lang="ar";
 const $=s=>document.querySelector(s),app=$('#app');
@@ -303,7 +305,7 @@ const sumView=s=>`<p>يستخرج أهم الجمل من المحاضرة كما
 ${UP2}<label>أو اختر ملفاً مرفوعاً<select id="sf"><option value="">— أو الصق النص بالأسفل —</option></select></label>
 <label>أو الصق نص المحاضرة<textarea id="sx" rows="4" dir="auto"></textarea></label>
 <div class="row"><select id="sl" aria-label="طول الملخص"><option value="0.1">مختصر جداً</option><option value="0.2" selected>متوسط</option><option value="0.35">مفصّل</option></select><button class="go" data-sum="run">لخّص</button></div>
-<p id="sm2" role="status"></p>`+(s.sums||[]).map((m,i)=>`<div class="item sum" style="display:block"><b>${esc(m.title)}</b><p dir="auto"><small>الكلمات المهمة: ${esc(m.keys)}</small></p>${m.points.map((p,j)=>`<p dir="auto">• ${esc(p)}${trLine(m.tr?.[j])}</p>`).join('')}<div class="row"><button data-sum="tr" data-i="${i}">ترجمة الملخص</button><button data-sum="dl" data-i="${i}">تنزيل</button><button data-sum="rm" data-i="${i}" aria-label="حذف">✕</button></div></div>`).join('');
+<p id="sm2" role="status"></p>`+(s.sums||[]).map((m,i)=>`<div class="item sum" style="display:block"><b>${esc(m.title)}</b><p dir="auto"><small>الكلمات المهمة: ${esc(m.keys)}</small></p>${m.points.map((p,j)=>`<p dir="auto">• ${esc(p)}${trLine(m.tr?.[j])}</p>`).join('')}<div class="row"><button data-sum="tr" data-i="${i}">ترجمة الملخص</button><button data-sum="dl" data-i="${i}">تنزيل PDF</button><button data-sum="rm" data-i="${i}" aria-label="حذف">✕</button></div></div>`).join('');
 async function sumFiles(sid){
   try{const l=(await files()).filter(f=>f.sid==sid),el=$('#sf');if(!el)return;
     el.insertAdjacentHTML('beforeend',l.map(f=>`<option value="${esc(f.id)}">${esc(f.name)}</option>`).join(''));
@@ -374,7 +376,7 @@ app.addEventListener('click',async e=>{
   const m=s.sums[i];
   if(a=='tr')return translateCard(b,s,m);
   if(a=='rm'){if(b.textContent=='✕')return b.textContent='تأكيد الحذف';s.sums=s.sums.filter(x=>x!=m);save(s);render()}
-  else if(a=='dl')saveFile(m.title.replace(/\.\w+$/,'')+'.txt','\ufeff'+m.title+'\n\n'+m.points.map((p,j)=>'• '+p+(m.tr?.[j]?'\n  '+m.tr[j]:'')).join('\n'));
+  else if(a=='dl')savePdf(m.title,sumBlocks(m));
 });
 /* ---- أسئلة امتحانية: تُستخرج على الجهاز بدون أي خدمة خارجية ---- */
 let qzBusy=false,downloads=null;
@@ -399,7 +401,7 @@ function quizCard(z,i){
       ?`<button data-q="show" data-i="${i}" data-j="${j}">${q.open?'إخفاء الجواب':'أظهر الجواب'}</button>${q.open?`<p dir="auto">${esc(q.answer)}${trLine(q.tr?.answer)}</p>`:''}`
       :q.options.map((o,k)=>`<button class="opt ${q.pick!=null?(k==q.answer?'ok':k==q.pick?'no':''):''}" dir="auto" data-q="pick" data-i="${i}" data-j="${j}" data-k="${k}">${q.pick!=null&&k==q.answer?'✓ ':q.pick==k?'✗ ':''}${esc(o)}${trLine(q.tr?.o?.[k])}</button>`).join('')
         +(q.pick!=null&&q.why?`<p dir="auto"><small>${esc(q.why)}</small>${trLine(q.tr?.why)}</p>`:''))+'</div>').join('')
-  +`<div class="row"><button data-q="redo" data-i="${i}">إعادة الحل</button><button data-q="tr" data-i="${i}">ترجمة الأسئلة</button><button data-q="dl" data-i="${i}">تنزيل</button><button data-q="rm" data-i="${i}">حذف</button></div></section>`;
+  +`<div class="row"><button data-q="redo" data-i="${i}">إعادة الحل</button><button data-q="tr" data-i="${i}">ترجمة الأسئلة</button><button data-q="dl" data-i="${i}">تنزيل PDF</button><button data-q="rm" data-i="${i}">حذف</button></div></section>`;
 }
 function tidy(list){
   return (Array.isArray(list)?list:[]).map(q=>{
@@ -476,7 +478,7 @@ app.addEventListener('click',e=>{
   else if(a=='show')z.q[j].open=!z.q[j].open;
   else if(a=='redo')z.q.forEach(q=>{delete q.pick;q.open=false});
   else if(a=='rm'){if(b.textContent=='حذف')return b.textContent='تأكيد الحذف';s.quiz=s.quiz.filter(x=>x!=z)}
-  else if(a=='dl')return saveFile(z.title.replace(/\.\w+$/,'')+'.txt','﻿'+z.title+'\n\n'+z.q.map((q,n)=>`${n+1}. ${q.question}\n`+(q.options?q.options.map((o,m)=>`   ${m+1}) ${o}`).join('\n')+'\n':'')).join('\n')+'\n--- الأجوبة ---\n'+z.q.map((q,n)=>`${n+1}. ${q.options?q.options[q.answer]:q.answer}`).join('\n'));
+  else if(a=='dl')return savePdf(z.title,quizBlocks(z));
   save(s);const y=scrollY;render();scrollTo(0,y);
 });
 /* ---- نسخة احتياطية لنقل المواد والملفات بين الأجهزة ---- */
@@ -499,6 +501,59 @@ app.addEventListener('change',async e=>{
     S.sort((a,b)=>a.id.localeCompare(b.id));local();render();say('تم استرجاع النسخة');
   }catch(x){console.error(x);say('هذا الملف ليس نسخة صالحة')}
 });
+/* ---- تنزيل PDF: ترسم الصفحات في المتصفح حتى يظهر العربي صحيحاً ---- */
+async function savePdf(name,blocks){
+  if(!window.PDFLib)return say('تعذّر تحميل أداة PDF. تأكد من الإنترنت وأعد فتح الصفحة.');
+  say('جاري تجهيز ملف PDF…');
+  try{
+    await Promise.all([document.fonts.load('28px Tajawal','اختبار'),document.fonts.load('700 28px Tajawal','اختبار')]).catch(()=>{});
+    const W=1240,H=1754,M=90,pages=[];let c,g,y;
+    const page=()=>{c=document.createElement('canvas');c.width=W;c.height=H;g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,W,H);pages.push(c);y=M};
+    page();
+    for(const b of blocks){
+      if(b.br){if(y>M)page();continue}
+      const size=b.size||28,ar=/[؀-ۿ]/.test(b.text),font=`${b.bold?700:400} ${size}px Tajawal,sans-serif`,indent=b.indent||0;
+      g.font=font;
+      const lines=[''];
+      for(const w of String(b.text).split(/\s+/).filter(Boolean)){
+        const next=(lines.at(-1)+' '+w).trim();
+        if(lines.at(-1)&&g.measureText(next).width>W-2*M-indent)lines.push(w);else lines[lines.length-1]=next;
+      }
+      for(const line of lines){
+        if(y+size*1.6>H-M)page();
+        g.font=font;g.fillStyle=b.color||'#111';g.textBaseline='top';
+        g.direction=ar?'rtl':'ltr';g.textAlign=ar?'right':'left';
+        g.fillText(line,ar?W-M-indent:M+indent,y,W-2*M-indent);y+=size*1.6;
+      }
+      y+=b.gap??8;
+    }
+    const doc=await PDFLib.PDFDocument.create();
+    for(const p of pages){const img=await doc.embedJpg(p.toDataURL('image/jpeg',.92));doc.addPage([595,842]).drawImage(img,{x:0,y:0,width:595,height:842})}
+    say('');await saveFile(name.replace(/\.(pdf|docx|pptx)$/i,'')+'.pdf',new Blob([await doc.save()],{type:'application/pdf'}));
+  }catch(e){console.error(e);say('تعذّر إنشاء ملف PDF.')}
+}
+const TRC='#2f2d8f';
+function sumBlocks(m){
+  const b=[{text:m.title,size:40,bold:true,gap:16},{text:'الكلمات المهمة: '+m.keys,size:24,color:'#555',gap:24}];
+  m.points.forEach((p,j)=>{b.push({text:'• '+p,gap:4});if(m.tr?.[j])b.push({text:m.tr[j],color:TRC,size:25,indent:30});b.push({text:' ',size:8,gap:0})});
+  return b;
+}
+function quizBlocks(z){
+  const b=[{text:z.title,size:40,bold:true,gap:24}];
+  z.q.forEach((q,n)=>{
+    b.push({text:`${n+1}. ${q.question}`,bold:true});
+    if(q.tr?.question)b.push({text:q.tr.question,color:TRC,size:25});
+    q.options?.forEach((o,k)=>b.push({text:`${k+1}) ${o}`+(q.tr?.o?.[k]?` — ${q.tr.o[k]}`:''),indent:40,gap:2}));
+    b.push({text:' ',size:q.type=='essay'?60:14,gap:0});
+  });
+  b.push({br:true},{text:'الأجوبة',size:36,bold:true,gap:20});
+  z.q.forEach((q,n)=>{
+    b.push({text:`${n+1}. ${q.options?q.options[q.answer]:q.answer}`});
+    if(q.tr?.answer)b.push({text:q.tr.answer,color:TRC,size:25});
+    if(q.why)b.push({text:q.why,color:'#555',size:24,indent:30});
+  });
+  return b;
+}
 load();
 </script>
 </body>

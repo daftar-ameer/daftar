@@ -120,10 +120,10 @@ function render(){
     +['#e02d3c','#2467e0'].map(c=>`<button class="dot" style="color:${c}" data-a="fg" data-id="${c}" aria-label="لون الخط">أ</button>`).join('')
     +`<button data-a="plain">مسح</button></div><div id="note" contenteditable dir="auto">${clean(s.note)}</div>`;
   if(tab=='files')h+=FILES+'<p id="si" style="color:var(--mute);font-size:13px"></p>';
-  if(tab=='map')h+=`<div id="mmw"></div><p class="mut" style="margin:4px 0;color:var(--mute);font-size:13px">المس أي فرع لتحديده ثم أضف تحته.</p><div class="row"><input id="mmt" placeholder="نص الفرع" maxlength="40"></div><div class="row" style="flex-wrap:wrap"><button class="go" data-a="mmadd">➕ فرع</button><button data-a="mmren">✏️ تعديل</button><button data-a="mmdel">🗑 حذف</button><button data-a="mmplay">▶ إعادة الرسم</button><button data-a="mmgen">✨ توليد</button></div><div id="mmmsg" style="color:var(--mute);font-size:14px"></div>`;
+  if(tab=='map')h+=`<p style="margin:8px 0 2px;color:var(--mute);font-size:14px">لكل محاضرة مخطط خاص بها:</p><div id="mmc" class="row" style="flex-wrap:wrap"></div><div class="row"><input id="mml" placeholder="اسم المحاضرة" maxlength="40"><button class="go" data-a="mmladd">➕</button><button data-a="mmlren">✏️</button><button data-a="mmldel">🗑</button></div><div id="mmw"></div><p class="mut" style="margin:4px 0;color:var(--mute);font-size:13px">المس أي فرع لتحديده ثم أضف تحته.</p><div class="row"><input id="mmt" placeholder="نص الفرع" maxlength="40"></div><div class="row" style="flex-wrap:wrap"><button class="go" data-a="mmadd">➕ فرع</button><button data-a="mmren">✏️ تعديل</button><button data-a="mmdel">🗑 حذف</button><button data-a="mmplay">▶ إعادة الرسم</button><button class="go" data-a="mmsave">💾 حفظ المخطط</button><button data-a="mmgen">✨ توليد</button></div><div id="mmmsg" style="color:var(--mute);font-size:14px"></div><p style="color:var(--mute);font-size:13px">كل تعديل ينحفظ تلقائياً مع المحاضرة، وزر «حفظ المخطط» يخزّن صورة منه هنا داخل المحاضرة.</p><div id="mms"></div>`;
   app.innerHTML=h;
   if(tab=='files')listFiles(s.id);
-  if(tab=='map'){msel='';drawMap(true)}
+  if(tab=='map'){msel='';mmChips(s);$('#mml').value=lec(s).name;drawMap(true);mmGal(s)}
 }
 app.addEventListener('mousedown',e=>{if(e.target.closest('[data-a=hi],[data-a=fg],[data-a=plain]'))e.preventDefault()});
 app.addEventListener('click',e=>{
@@ -173,9 +173,9 @@ function idb(op,arg){
 const files=()=>idb('getAll');
 const fsz=b=>b>1048576?(b/1048576).toFixed(1)+' MB':Math.max(1,Math.round(b/1024))+' KB';
 async function listFiles(sid){
-  try{const l=(await files()).filter(f=>f.sid==sid).sort((a,b)=>b.id.localeCompare(a.id)),el=$('#fl');if(!el)return;
+  try{const l=(await files()).filter(f=>f.sid==sid&&!f.lec).sort((a,b)=>b.id.localeCompare(a.id)),el=$('#fl');if(!el)return;
     el.innerHTML=l.length?l.map(f=>`<div class="item" style="flex-wrap:wrap"><p>📄 ${esc(f.name)}\n<small>${fsz(f.blob.size)} · ${new Date(+f.id.slice(1)).toLocaleDateString('ar-IQ')}</small></p><button data-open="${f.id}">فتح</button><button data-dl="${f.id}">تنزيل</button><button data-rmf="${f.id}">✕</button></div>`).join(''):'<p style="color:var(--mute)">لا توجد ملفات محفوظة لهذه المادة بعد.</p>';
-    const all=await files(),tot=all.reduce((a,f)=>a+f.blob.size,0),est=await navigator.storage?.estimate?.(),per=await navigator.storage?.persisted?.(),si=$('#si');
+    const all=(await files()).filter(f=>!f.lec),tot=all.reduce((a,f)=>a+f.blob.size,0),est=await navigator.storage?.estimate?.(),per=await navigator.storage?.persisted?.(),si=$('#si');
     if(si)si.textContent=`كل الملفات المحفوظة: ${all.length} (${fsz(tot)})`+(est?.quota?` من أصل ${fsz(est.quota)} متاح`:'')+(per?' · التخزين محمي من المسح التلقائي':'')}
   catch(e){say('تعذّر فتح مخزن الملفات')}
 }
@@ -268,7 +268,17 @@ document.addEventListener('click',e=>{
 });
 /* المخطط الذهني */
 let msel='';
-const mmGet=(s,p)=>p===''?s.map:p.split('-').reduce((n,i)=>n.c[i],s.map);
+let mlec='';
+function lec(s){
+  if(!s.maps)s.maps=[{id:'l'+Date.now(),name:'محاضرة 1',map:s.map||{t:'محاضرة 1',c:[]}}];
+  delete s.map;
+  return s.maps.find(x=>x.id==mlec)||(mlec=s.maps[0].id,s.maps[0]);
+}
+const mmGet=(s,p)=>{const m=lec(s).map;return p===''?m:p.split('-').reduce((n,i)=>n.c[i],m)};
+function mmChips(s){
+  const el=$('#mmc');if(!el)return;lec(s);
+  el.innerHTML=s.maps.map(l=>`<button class="${l.id==mlec?'go':''}" data-a="mmlsel" data-id="${esc(l.id)}">${esc(l.name)}</button>`).join('');
+}
 const leaves=n=>n.c?.length?n.c.reduce((a,x)=>a+leaves(x),0):1;
 function mmLay(n,path,d,a0,a1,top,out,par){
   const a=(a0+a1)/2,r=d*118,o={n,path,d,top,par,x:Math.round(r*Math.cos(a)),y:Math.round(r*Math.sin(a))};out.push(o);
@@ -277,8 +287,7 @@ function mmLay(n,path,d,a0,a1,top,out,par){
 }
 function drawMap(all,fresh){
   const s=S.find(x=>x.id==cur),w=$('#mmw');if(!s||!w)return;
-  s.map??={t:s.name,c:[]};
-  const L=[];mmLay(s.map,'',0,-Math.PI/2,Math.PI*1.5,0,L,null);
+  const L=[];mmLay(lec(s).map,'',0,-Math.PI/2,Math.PI*1.5,0,L,null);
   const box=o=>{const t=o.n.t.length>22?o.n.t.slice(0,21)+'…':o.n.t;o.t=t;o.w=Math.max(54,t.length*8.5+22)*(o.d==0?1.15:1);o.h=o.d==0?40:30};
   L.forEach(box);
   let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;
@@ -306,9 +315,79 @@ document.addEventListener('click',e=>{
   msel=g.dataset.p;const n=mmGet(s,msel);$('#mmt').value=n.t;$('#mmmsg').textContent='';drawMap(false);
 });
 const norm=(x,d)=>({t:String(x?.t||'').trim().slice(0,40),c:d<3?(Array.isArray(x?.c)?x.c.slice(0,8).map(y=>norm(y,d+1)).filter(y=>y.t):[]):[]});
+async function mmBlob(s){
+  const old=msel,name='مخطط - '+lec(s).name.replace(/[^\p{L}\p{N} ._-]/gu,'').trim();
+  msel='x';drawMap(false);msel=old;
+  const el=$('#mmw svg');if(!el)throw 0;
+  const cs=getComputedStyle(document.documentElement),card=cs.getPropertyValue('--card').trim()||'#fff',ink=cs.getPropertyValue('--ink').trim()||'#111';
+  const W=+el.getAttribute('width'),H=+el.getAttribute('height'),k=2;
+  const x=new XMLSerializer().serializeToString(el)
+    .replace(/var\(--card\)/g,card).replace(/var\(--ink\)/g,ink)
+    .replace(/class="mm-ed[^"]*"/g,'fill="none" stroke-width="2.5" stroke-linecap="round"')
+    .replace(/<text /g,'<text font-family="Tajawal,Arial,sans-serif" ')
+    .replace(/(<svg[^>]*>)/,`$1<rect x="-9999" y="-9999" width="29999" height="29999" fill="${card}"/>`);
+  drawMap(false);
+  const img=new Image();img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(x);
+  await img.decode();
+  const c=document.createElement('canvas');c.width=W*k;c.height=H*k;
+  const g=c.getContext('2d');g.fillStyle=card;g.fillRect(0,0,c.width,c.height);g.drawImage(img,0,0,c.width,c.height);
+  const blob=await new Promise((ok,no)=>c.toBlob(r=>r?ok(r):no(),'image/png'));
+  return {blob,name:name+'.png'};
+}
+async function mmPng(s,b){
+  const msg=$('#mmmsg');b.disabled=true;msg.textContent='جاري حفظ المخطط…';
+  try{
+    const {blob,name}=await mmBlob(s);
+    await idb('put',{id:'f'+Date.now(),sid:s.id,lec:lec(s).id,name,blob,marks:[]});
+    msg.textContent='تم حفظ المخطط داخل هذه المحاضرة ✓';await mmGal(s);
+  }catch(e){msg.textContent='تعذّر حفظ المخطط، ربما المساحة ممتلئة.'}
+  b.disabled=false;
+}
+let gurls=[];
+async function mmGal(s){
+  const el=$('#mms');if(!el)return;
+  gurls.forEach(URL.revokeObjectURL);gurls=[];
+  try{
+    const l=(await files()).filter(f=>f.sid==s.id&&f.lec==lec(s).id).sort((a,b)=>b.id.localeCompare(a.id));
+    el.innerHTML=l.length?'<p style="margin:14px 0 2px;color:var(--mute);font-size:14px">المخططات المحفوظة لهذه المحاضرة:</p>'+l.map(f=>{const u=URL.createObjectURL(f.blob);gurls.push(u);
+      return `<div class="item" style="flex-direction:column"><img src="${u}" alt="${esc(f.name)}" style="width:100%;border-radius:8px;border:1px solid var(--line)"><div class="row" style="margin:0"><small style="flex:1;color:var(--mute)">${new Date(+f.id.slice(1)).toLocaleString('ar-IQ')}</small><button data-a="mmsdl" data-id="${f.id}">تنزيل</button><button data-a="mmsrm" data-id="${f.id}">✕</button></div></div>`}).join(''):'';
+  }catch(e){el.textContent=''}
+}
+async function mmSnap(a,b,s){
+  const id=b.dataset.id;
+  if(a=='mmsrm'){
+    if(b.textContent=='✕'){b.textContent='تأكيد الحذف';setTimeout(()=>{if(b.isConnected)b.textContent='✕'},3000);return}
+    await idb('delete',id);return mmGal(s);
+  }
+  const f=await idb('get',id),file=new File([f.blob],f.name,{type:'image/png'});
+  if(navigator.canShare?.({files:[file]})){try{await navigator.share({files:[file],title:f.name})}catch(e){}return}
+  const u=URL.createObjectURL(f.blob),x=document.createElement('a');x.href=u;x.download=f.name;document.body.append(x);x.click();x.remove();setTimeout(()=>URL.revokeObjectURL(u),9e3);
+}
 async function mmAct(a,b,s){
-  const msg=$('#mmmsg'),inp=$('#mmt'),t=inp.value.trim(),n=mmGet(s,msel);
+  const msg=$('#mmmsg'),inp=$('#mmt'),t=inp.value.trim();
+  if(a[2]=='l'){
+    const li=$('#mml'),nm=li.value.trim();
+    if(a=='mmlsel'){mlec=b.dataset.id;msel='';inp.value='';msg.textContent='';mmChips(s);li.value=lec(s).name;mmGal(s);return drawMap(true)}
+    if(a=='mmladd'){
+      if(!nm)return msg.textContent='اكتب اسم المحاضرة الجديدة أولاً.';
+      const l={id:'l'+Date.now(),name:nm,map:{t:nm,c:[]}};s.maps.push(l);mlec=l.id;msel='';inp.value='';msg.textContent='';save(s);mmChips(s);mmGal(s);return drawMap(true);
+    }
+    if(a=='mmlren'){
+      if(!nm)return msg.textContent='اكتب الاسم الجديد للمحاضرة.';
+      const l=lec(s);if(l.map.t==l.name)l.map.t=nm;l.name=nm;save(s);mmChips(s);return drawMap(false);
+    }
+    if(a=='mmldel'){
+      if(s.maps.length<2)return msg.textContent='لا يمكن حذف آخر محاضرة.';
+      if(b.textContent!='تأكيد؟'){b.textContent='تأكيد؟';setTimeout(()=>{if(b.isConnected)b.textContent='🗑'},3000);return}
+      const dead=mlec;files().then(l=>l.filter(f=>f.sid==s.id&&f.lec==dead).forEach(f=>idb('delete',f.id))).catch(()=>{});
+      s.maps=s.maps.filter(x=>x.id!=mlec);mlec=s.maps[0].id;msel='';save(s);b.textContent='🗑';mmChips(s);li.value=lec(s).name;mmGal(s);return drawMap(true);
+    }
+    return;
+  }
+  const n=mmGet(s,msel);
   if(a=='mmplay')return drawMap(true);
+  if(a=='mmsave')return mmPng(s,b);
+  if(a=='mmsdl'||a=='mmsrm')return mmSnap(a,b,s);
   if(a=='mmadd'){
     if(!t)return msg.textContent='اكتب نص الفرع أولاً.';
     (n.c??=[]).push({t,c:[]});inp.value='';msg.textContent='';save(s);
@@ -330,7 +409,7 @@ async function mmAct(a,b,s){
     const topic=t||n.t;
     if(!notes&&!t)return msg.textContent='اكتب موضوعاً بالخانة أو دوّن ملاحظات للمادة أولاً.';
     b.disabled=true;msg.textContent='جاري توليد الفروع…';
-    const prompt=`أنت مدرّس. ضع مخططاً ذهنياً للفرع "${topic}" من مادة "${s.name}". `+(notes?'اعتمد على ملاحظات الطالب التالية فقط:\n'+notes+'\n\n':'')
+    const prompt=`أنت مدرّس. ضع مخططاً ذهنياً للفرع "${topic}" من محاضرة "${lec(s).name}" في مادة "${s.name}". `+(notes?'اعتمد على ملاحظات الطالب التالية فقط:\n'+notes+'\n\n':'')
       +'أعد JSON فقط بهذا الشكل: {"c":[{"t":"عنوان","c":[{"t":"عنوان فرعي","c":[]}]}]}. من 4 إلى 6 فروع رئيسية، لكل منها حتى 4 فروع فرعية. كل عنوان كلمتان إلى أربع كلمات، بالعربية مع المصطلحات العلمية بالإنكليزية.';
     try{
       const r=JSON.parse(await gem(prompt,undefined,true)),kids=norm({t:'x',c:r.c},0).c;

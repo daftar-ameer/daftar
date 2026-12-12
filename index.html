@@ -70,7 +70,7 @@ nav button{padding:8px 2px;font-size:14px}
 </style>
 </head>
 <body>
-<main><div id="app">جاري التحميل…</div><p id="status" role="status"></p></main>
+<main><div id="app">جاري التحميل…</div><p id="status" role="status"></p><p id="space" class="hint" style="font-size:12px;animation:none"></p></main>
 <div id="v" hidden></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
@@ -82,22 +82,42 @@ let S=[],cur=null,tab='info',col=null,canSave=true,timers={};
 const say=t=>$('#status').textContent=t;
 async function load(){
   try{
-    const saved=localStorage.getItem('study');
-    if(saved)S=JSON.parse(saved);
+    /* طلب تخزين دائم: يمنع المتصفح من مسح البيانات عند امتلاء مساحة الجهاز */
+    navigator.storage?.persist?.().catch(()=>{});
+    const rec=await idb('get','__subjects').catch(()=>null);
+    if(rec?.data)S=rec.data;
     else{
-      const db=await window.claude?.use('db'),user=await window.claude?.use('user');
-      const id=user&&await user.id();
-      if(db&&id){S=(await db.collection('data/users/'+id).get()).docs.map(d=>({...d.data()}));if(S.length)local()}
+      let saved=null;try{saved=localStorage.getItem('study')}catch(e){}
+      if(saved){S=JSON.parse(saved);local()}
+      else{
+        const db=await window.claude?.use('db'),user=await window.claude?.use('user');
+        const id=user&&await user.id();
+        if(db&&id){S=(await db.collection('data/users/'+id).get()).docs.map(d=>({...d.data()}));if(S.length)local()}
+      }
     }
-    say('الحفظ على هذا الجهاز فقط')
+    say('الحفظ على هذا الجهاز بمساحة مفتوحة')
   }catch(e){canSave=false;say('الحفظ غير متاح حالياً. أعد فتح الصفحة، أو جرّب متصفحاً عادياً.')}
-  S.sort((a,b)=>a.id.localeCompare(b.id));render();
+  S.sort((a,b)=>a.id.localeCompare(b.id));render();space();
+}
+/* عرض المساحة المستخدمة والمتاحة فعلياً على الجهاز */
+async function space(){
+  const el=$('#space');if(!el||!navigator.storage?.estimate)return;
+  try{const e=await navigator.storage.estimate(),mb=x=>x>=1073741824?(x/1073741824).toFixed(1)+' غيغابايت':Math.max(1,Math.round(x/1048576))+' ميغابايت';
+    const keep=await navigator.storage.persisted?.();
+    el.textContent=`المساحة المستخدمة ${mb(e.usage||0)} من ${mb(e.quota||0)} متاحة على جهازك${keep?' (تخزين دائم)':''}`}catch(x){}
 }
 let chain=Promise.resolve();
 function write(fn){
   chain=chain.then(fn).then(()=>say('تم الحفظ'),()=>say('لم يتم الحفظ، تأكد من الإنترنت'));
 }
-function local(){try{localStorage.setItem('study',JSON.stringify(S));say('تم الحفظ على هذا الجهاز')}catch(e){say('لم يتم الحفظ')}}
+/* الحفظ في IndexedDB (بدل localStorage المحدود بنحو 5 ميغابايت) مع تأخير بسيط لتجميع الكتابة */
+let lt=null;
+function flushLocal(){
+  clearTimeout(lt);lt=null;
+  return idb('put',{id:'__subjects',data:S}).then(()=>say('تم الحفظ على هذا الجهاز'),()=>{
+    try{localStorage.setItem('study',JSON.stringify(S));say('تم الحفظ على هذا الجهاز')}catch(e){say('لم يتم الحفظ، ربما المساحة ممتلئة')}});
+}
+function local(){clearTimeout(lt);lt=setTimeout(flushLocal,300)}
 function save(s){
   if(!canSave)return;
   if(!col)return local();
@@ -105,7 +125,7 @@ function save(s){
   const run=()=>{delete timers[s.id];write(()=>col.doc(s.id).set({...s}))};
   timers[s.id]={run,t:setTimeout(run,700)};
 }
-addEventListener('visibilitychange',()=>{if(document.hidden)Object.values(timers).forEach(x=>{clearTimeout(x.t);x.run()})});
+addEventListener('visibilitychange',()=>{if(document.hidden&&lt)flushLocal();if(document.hidden)Object.values(timers).forEach(x=>{clearTimeout(x.t);x.run()})});
 function clean(h){
   const src=new DOMParser().parseFromString(h||'','text/html').body;
   const walk=n=>[...n.childNodes].map(c=>{
@@ -192,6 +212,7 @@ async function listFiles(sid){
   try{const l=(await files()).filter(f=>f.sid==sid),el=$('#fl');if(!el)return;
     el.innerHTML=l.map(f=>`<div class="item"><p>📄 ${esc(f.name)}</p><button data-open="${f.id}">فتح</button><button data-rmf="${f.id}">✕</button></div>`).join('')}
   catch(e){say('تعذّر فتح مخزن الملفات')}
+  space();
 }
 app.addEventListener('change',async e=>{
   if(e.target.id!='up')return;const fl=[...e.target.files];if(!fl.length)return;

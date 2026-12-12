@@ -383,7 +383,9 @@ let qzBusy=false,downloads=null;
 const ready=Promise.resolve(window.claude?.use('downloads')).then(d=>{downloads=d||null},()=>{});
 async function saveFile(name,data){
   await ready;
-  if(!downloads){if(window.claude)return say('التنزيل غير متاح هنا.');const l=document.createElement('a');l.href=URL.createObjectURL(new Blob([data]));l.download=name;l.click();return}
+  if(!downloads){if(window.claude)return say('التنزيل غير متاح هنا.');const ext=name.split('.').pop().toLowerCase(),types={pdf:'application/pdf',zip:'application/zip',txt:'text/plain;charset=utf-8',docx:'application/vnd.openxmlformats-officedocument.wordprocessingml.document',pptx:'application/vnd.openxmlformats-officedocument.presentationml.presentation'};
+    const blob=data instanceof Blob&&data.type?data:new Blob([data],{type:types[ext]||'application/octet-stream'});
+    const l=document.createElement('a');l.href=URL.createObjectURL(blob);l.download=name;document.body.append(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(l.href),60000);say('تم التنزيل: '+name);return}
   try{await downloads.save({filename:name,data});say('تم التنزيل')}
   catch(e){if(e.code!='declined')say('تعذّر التنزيل، حاول مرة ثانية.')}
 }
